@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MobileConnector</AssemblyName>
+    <RootNamespace>MRR.MobileConnector</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Version>4.8.3</Version>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="AppIcon.ico">
+      <LogicalName>MRR.MobileConnector.AppIcon.ico</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <!-- Copy the full official scrcpy-win64 folder's CONTENTS to Assets/scrcpy before final build.
+       Every file is embedded in the compiled assembly; there is no hard-coded PC path. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\scrcpy\**\*" Exclude="Assets\scrcpy\README.txt">
+      <LogicalName>MRR.Scrcpy/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

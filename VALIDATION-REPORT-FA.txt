@@ -1,0 +1,16 @@
+Mobile Connector v4.8.3 - Validation Report
+
+موارد بررسی‌شده:
+- نسخه پروژه: 4.8.3
+- Build-Once: marker نسخه 4.8.3
+- Build-Release: نسخه 4.8.3
+- سورس لانچر: .ready-4.8.3
+- باینری لانچر موجود: marker داخلی .ready-4.8.3
+- پروفایل‌های کنترل: Normal / Professional / Desktop
+- آرگومان‌های scrcpy برای SDK/UHID در AdbClient موجود است
+- shortcut-mod ذخیره و به scrcpy ارسال می‌شود
+- تعادل پرانتز/براکت/آکولاد MainForm: PASS
+- ارجاع متنی باقی‌مانده به 4.8.2: NONE
+
+محدودیت محیط بررسی:
+Build واقعی WinForms/.NET Desktop در این محیط Linux اجرا نشده است. لانچر روی Windows در اولین اجرای نسخه جدید Build را انجام می‌دهد.

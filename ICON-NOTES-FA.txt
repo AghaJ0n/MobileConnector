@@ -1,0 +1,9 @@
+آیکون MobileConnector در نسخه v5 به طور کامل اعمال شده است.
+
+- آیکون لانچر MobileConnector.exe داخل Resource خود EXE قرار دارد.
+- آیکون برنامه اصلی با ApplicationIcon روی App\MobileConnector.exe اعمال می‌شود.
+- AppIcon.ico علاوه بر آیکون فایل، به عنوان Embedded Resource داخل اسمبلی برنامه اصلی قرار می‌گیرد.
+- MainForm آیکون را صراحتاً از Resource داخلی بارگذاری می‌کند.
+- ShowIcon=true و ShowInTaskbar=true هستند؛ بنابراین Explorer، Titlebar، Alt-Tab و Taskbar باید یک آیکون یکسان نشان دهند.
+
+اگر ویندوز بعد از جایگزینی فایل هنوز آیکون قدیمی را در Taskbar نشان داد، Shortcut پین‌شده قبلی را Unpin و نسخه جدید را دوباره Pin کنید؛ این فقط Cache ویندوز است.
