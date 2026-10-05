@@ -1,0 +1,76 @@
+name: Installer
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'installer/**'
+      - '.github/workflows/installer.yml'
+      - 'Build-Once.ps1'
+      - 'Build-Release.ps1'
+      - 'Source/**'
+      - 'MobileConnector.ico'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-installer:
+    name: Windows installer
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build self-contained app
+        shell: pwsh
+        run: .\Build-Release.ps1
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Setup EXE
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+          if (-not $iscc) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+
+          if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup.' }
+
+          & $iscc 'installer\MobileConnector.iss'
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+      - name: Verify installer
+        shell: pwsh
+        run: |
+          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.3.exe'
+          if (-not (Test-Path $setup -PathType Leaf)) { throw "Installer not found: $setup" }
+          $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
+          $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.3.exe.sha256.txt' -Encoding ASCII
+          Write-Host "Installer SHA-256: $hash"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileConnector-Setup-v4.8.3
+          path: |
+            InstallerOutput/MobileConnector-Setup-v4.8.3.exe
+            InstallerOutput/MobileConnector-Setup-v4.8.3.exe.sha256.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
