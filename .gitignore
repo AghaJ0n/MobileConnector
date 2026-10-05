@@ -1,0 +1,38 @@
+# Build output
+**/bin/
+**/obj/
+App/
+Release/
+artifacts/
+
+# Runtime/download cache
+.first-run/
+
+# Logs
+*.log
+MobileConnector-Setup.log
+
+# Downloaded scrcpy runtime
+Source/MobileConnector/Assets/scrcpy/*
+!Source/MobileConnector/Assets/scrcpy/README.txt
+
+# Visual Studio / IDE
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test / coverage output
+TestResults/
+coverage/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local settings / temp files
+*.tmp
+*.bak
+*.old
