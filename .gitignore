@@ -12,6 +12,10 @@ artifacts/
 *.log
 MobileConnector-Setup.log
 
+# Local launcher/build output
+/MobileConnector.exe
+/SOURCE-SHA256.txt
+
 # Downloaded scrcpy runtime
 Source/MobileConnector/Assets/scrcpy/*
 !Source/MobileConnector/Assets/scrcpy/README.txt
