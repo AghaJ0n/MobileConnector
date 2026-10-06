@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bankVersion": "1.4.0",
+  "bankVersion": "1.5.0",
   "purpose": "Broad Android USB vendor detection. A vendor match selects metadata/support routing only; it is not permission to install an arbitrary driver.",
   "sources": [
     "Android Open Source Project historical ADB USB vendor registry",

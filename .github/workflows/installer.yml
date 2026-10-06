@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer with Driver Bank v1.4.0
+    name: Windows installer with Driver Bank v1.5.0
     runs-on: windows-latest
 
     steps:
@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: .\Build-Release.ps1
 
-      - name: Prepare Driver Bank v1.4.0
+      - name: Prepare Driver Bank v1.5.0
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -44,6 +44,7 @@ jobs:
           .\DriverBank\Build-DetectionCatalog.ps1 -OutputPath (Join-Path $bankDest 'detection-catalog.json')
           Copy-Item 'DriverBank\manifest.json' (Join-Path $bankDest 'manifest.json') -Force
           Copy-Item 'DriverBank\vendor-map.json' (Join-Path $bankDest 'vendor-map.json') -Force
+          Copy-Item 'DriverBank\device-rules.json' (Join-Path $bankDest 'device-rules.json') -Force
           Copy-Item 'DriverBank\oem-sources.json' (Join-Path $bankDest 'oem-sources.json') -Force
           Copy-Item 'DriverBank\README.md' (Join-Path $bankDest 'README.md') -Force
 
@@ -52,20 +53,24 @@ jobs:
           }
 
           @'
-          MobileConnector Driver Bank v1.4.0
+          MobileConnector Driver Bank v1.5.0
 
           Broad Android USB detection is enabled for mainstream, legacy and chipset-level vendor IDs.
           Setup does not preinstall a collection of OEM drivers.
-          Samsung and Xiaomi packages are acquired only after user approval and are hash/signature verified before launch.
+          Known Pixel/Nexus, Samsung Galaxy and Xiaomi/Redmi/POCO devices can trigger automatic acquisition of their verified official package when Windows reports a driver problem.
+          Every direct package is pinned by SHA-256. Executables must pass Authenticode verification; INF packages require a valid signed CAT before pnputil is allowed to install them.
           Other detected brands are routed to the official OEM support source until a verified direct-acquisition package is approved.
           Generic Qualcomm/MediaTek/Unisoc/Rockchip/Allwinner/Amlogic matches are detection fallbacks and are never auto-installed as phone-specific drivers.
           '@ | Set-Content (Join-Path $bankDest 'BANK-NOTICE.txt') -Encoding UTF8
 
           $catalog = Get-Content (Join-Path $bankDest 'detection-catalog.json') -Raw | ConvertFrom-Json -Depth 30
-          if ($catalog.bankVersion -ne '1.4.0') { throw "Unexpected bank version: $($catalog.bankVersion)" }
+          $rules = Get-Content (Join-Path $bankDest 'device-rules.json') -Raw | ConvertFrom-Json -Depth 20
+          if ($catalog.bankVersion -ne '1.5.0') { throw "Unexpected bank version: $($catalog.bankVersion)" }
+          if ($rules.bankVersion -ne '1.5.0') { throw "Unexpected device-rules version: $($rules.bankVersion)" }
           if ([int]$catalog.exactMatchCount -lt 100) { throw "Detection catalog is unexpectedly small: $($catalog.exactMatchCount)" }
           if ([int]$catalog.vendorFallbackCount -lt 50) { throw "Vendor map is unexpectedly small: $($catalog.vendorFallbackCount)" }
-          Write-Host "Driver Bank ready: version=$($catalog.bankVersion), exact IDs=$($catalog.exactMatchCount), vendors=$($catalog.vendorFallbackCount)"
+          if (@($rules.rules | Where-Object autoInstall).Count -lt 3) { throw 'Automatic driver rules are missing.' }
+          Write-Host "Driver Bank ready: version=$($catalog.bankVersion), exact IDs=$($catalog.exactMatchCount), vendors=$($catalog.vendorFallbackCount), autoRules=$(@($rules.rules | Where-Object autoInstall).Count)"
 
       - name: Install Inno Setup
         shell: pwsh
@@ -99,7 +104,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-Setup-v4.8.3-DriverBank-v1.4.0
+          name: MobileConnector-Setup-v4.8.3-DriverBank-v1.5.0
           path: |
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe.sha256.txt

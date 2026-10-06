@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "bankVersion": "1.5.0",
+  "purpose": "High-confidence rules for automatic OEM driver acquisition. A rule can only select a separately verified package from oem-sources.json.",
+  "rules": [
+    {
+      "id": "google-pixel-nexus",
+      "vendor": "Google",
+      "packageVendor": "Google",
+      "vendorIds": ["18D1"],
+      "productIds": [],
+      "nameContains": ["Pixel", "Nexus", "Google"],
+      "allowVendorOnlyWhenDriverMissing": true,
+      "autoInstall": true,
+      "families": ["Pixel", "Pixel Fold", "Pixel Tablet", "Nexus"]
+    },
+    {
+      "id": "samsung-galaxy",
+      "vendor": "Samsung",
+      "packageVendor": "Samsung",
+      "vendorIds": ["04E8"],
+      "productIds": [],
+      "nameContains": ["Samsung", "Galaxy", "SM-", "GT-", "SGH-", "SC-"],
+      "allowVendorOnlyWhenDriverMissing": true,
+      "autoInstall": true,
+      "families": ["Galaxy S", "Galaxy A", "Galaxy M", "Galaxy Note", "Galaxy Z", "Galaxy Tab"]
+    },
+    {
+      "id": "xiaomi-redmi-poco",
+      "vendor": "Xiaomi",
+      "packageVendor": "Xiaomi",
+      "vendorIds": ["2717"],
+      "productIds": [],
+      "nameContains": ["Xiaomi", "Redmi", "POCO", "Mi ", "MI ", "MIX"],
+      "allowVendorOnlyWhenDriverMissing": true,
+      "autoInstall": true,
+      "families": ["Xiaomi", "Redmi", "POCO", "Mi", "MIX"]
+    },
+    {
+      "id": "motorola-mainstream",
+      "vendor": "Motorola",
+      "packageVendor": "Motorola",
+      "vendorIds": ["22B8"],
+      "productIds": [],
+      "nameContains": ["Motorola", "Moto", "Razr", "Edge"],
+      "allowVendorOnlyWhenDriverMissing": false,
+      "autoInstall": false,
+      "families": ["Moto G", "Moto E", "Edge", "Razr"]
+    },
+    {
+      "id": "oppo-realme-mainstream",
+      "vendor": "OPPO / realme",
+      "packageVendor": "OPPO / realme",
+      "vendorIds": ["22D9"],
+      "productIds": [],
+      "nameContains": ["OPPO", "realme", "Reno", "Find", "GT"],
+      "allowVendorOnlyWhenDriverMissing": false,
+      "autoInstall": false,
+      "families": ["OPPO Find", "OPPO Reno", "OPPO A", "realme GT", "realme Number"]
+    },
+    {
+      "id": "oneplus-mainstream",
+      "vendor": "OnePlus",
+      "packageVendor": "OnePlus",
+      "vendorIds": ["2A70"],
+      "productIds": [],
+      "nameContains": ["OnePlus", "Nord"],
+      "allowVendorOnlyWhenDriverMissing": false,
+      "autoInstall": false,
+      "families": ["OnePlus Numbered", "OnePlus Nord"]
+    }
+  ]
+}

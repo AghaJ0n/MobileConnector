@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 3,
-  "bankVersion": "1.4.0",
-  "checkedAtUtc": "2026-10-06T10:55:00Z",
+  "schemaVersion": 4,
+  "bankVersion": "1.5.0",
+  "checkedAtUtc": "2026-10-06T11:17:00Z",
   "policy": "MobileConnector never treats a detected brand as permission to install an arbitrary driver. Restricted OEM binaries are not redistributed. Direct downloads are enabled only when the exact package hash and Windows signature have been verified; every other vendor is routed to its official support source.",
   "sources": [
     {
@@ -16,6 +16,7 @@
         "url": "https://developer.samsung.com/SDP/file/a2fcaf64-7aa3-49f7-b06f-9e646590d528",
         "fileName": "SAMSUNG_USB_Driver_for_Mobile_Phones_v1.9.5.0.exe",
         "archiveKind": "exe",
+        "installMode": "exe",
         "version": "1.9.5.0",
         "sha256": "0ecc9e47d836a7cff7215ec9cdf33dc7f3e416a7d5ededad522b978b2eb84a20",
         "installerRelativePath": null,
@@ -36,6 +37,7 @@
         "url": "https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip",
         "fileName": "miflash_unlock_7.6.727.43.zip",
         "archiveKind": "zip",
+        "installMode": "exe",
         "version": "7.6.727.43",
         "sha256": "99a3cd6186a9135c319652556cfb8c176743844af1b63070b81f9f4919d064b0",
         "installerRelativePath": "MiUsbDriver.exe",
@@ -44,7 +46,27 @@
         "cacheAfterDownload": true
       }
     },
-    {"vendor":"Google","packageId":"google-usb","officialUrl":"https://developer.android.com/studio/run/win-usb","redistributionStatus":"restricted","bankAction":"official-source"},
+    {
+      "vendor": "Google",
+      "packageId": "google-usb",
+      "officialUrl": "https://developer.android.com/studio/run/win-usb",
+      "latestKnownVersion": "latest-verified-2026-10-06",
+      "redistributionStatus": "restricted",
+      "bankAction": "end-user-direct-download-cache",
+      "download": {
+        "mode": "end-user-direct",
+        "url": "https://dl.google.com/android/repository/latest_usb_driver_windows.zip",
+        "fileName": "latest_usb_driver_windows.zip",
+        "archiveKind": "driver-zip",
+        "installMode": "signed-inf",
+        "version": "latest-verified-2026-10-06",
+        "sha256": "1ee1d023a99ffac962af4454eb9b9900f6858c687b4d5311e8fb361548d6c078",
+        "installerRelativePath": "usb_driver\\android_winusb.inf",
+        "installerSha256": "7984d14af8ebce8255448aa728a5436916fccb36d1814516301f04a7dea2a666",
+        "expectedSignerContains": "Google Inc",
+        "cacheAfterDownload": true
+      }
+    },
     {"vendor":"Motorola","packageId":"motorola-usb","officialUrl":"https://en-emea.support.motorola.com/app/usb-drivers","redistributionStatus":"review-required","bankAction":"official-source"},
     {"vendor":"Huawei / Honor","packageId":"huawei-honor-usb","officialUrl":"https://consumer.huawei.com/en/support/","redistributionStatus":"review-required","bankAction":"official-source"},
     {"vendor":"OPPO / realme","packageId":"oppo-realme-usb","officialUrl":"https://support.oppo.com/","redistributionStatus":"review-required","bankAction":"official-source"},

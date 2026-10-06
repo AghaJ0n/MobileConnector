@@ -1,14 +1,16 @@
 {
-  "schemaVersion": 2,
-  "bankVersion": "1.4.0",
+  "schemaVersion": 3,
+  "bankVersion": "1.5.0",
   "generatedFor": "MobileConnector",
   "platform": "windows-x64",
   "vendorMap": "vendor-map.json",
+  "deviceRules": "device-rules.json",
   "matching": {
     "hardwareIdPattern": "USB\\VID_{VID}&PID_{PID}",
     "vendorIdCase": "upper",
     "fallbackOrder": [
       "exact-hardware-id",
+      "device-auto-rule",
       "vendor-id",
       "windows-driver-store",
       "verified-bundled-oem",
@@ -53,10 +55,11 @@
       "usbVendorIds": ["18D1"],
       "sourceType": "official-oem",
       "sourceUrl": "https://developer.android.com/studio/run/win-usb",
-      "installKind": "inf",
+      "installKind": "signed-inf-from-official-zip",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Official Google USB Driver metadata only; the user is directed to Google's official download/terms page when needed."
+      "runtimePolicy": "direct-oem-download-verify-cache-auto-for-matching-device",
+      "notes": "Pixel/Nexus driver is downloaded directly from Google, the pinned ZIP and INF are verified, the signed catalog is validated, then the matching INF is installed with pnputil."
     },
     {
       "id": "samsung-usb",
@@ -67,8 +70,8 @@
       "installKind": "exe",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "runtimePolicy": "direct-oem-download-verify-cache",
-      "notes": "Samsung v1.9.5.0 is downloaded directly by the end user from Samsung, SHA-256 pinned, Authenticode verified, then cached locally."
+      "runtimePolicy": "direct-oem-download-verify-cache-auto-for-matching-device",
+      "notes": "Samsung v1.9.5.0 is downloaded directly from Samsung, SHA-256 pinned, Authenticode verified, cached locally, and launched automatically when a matching Galaxy-family USB device needs the driver."
     },
     {
       "id": "xiaomi-usb",
@@ -79,8 +82,8 @@
       "installKind": "exe-from-official-zip",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "runtimePolicy": "direct-oem-download-verify-cache",
-      "notes": "Official Mi Unlock 7.6.727.43 contains signed MiUsbDriver.exe. Archive and installer hashes are pinned before launch."
+      "runtimePolicy": "direct-oem-download-verify-cache-auto-for-matching-device",
+      "notes": "Official Mi Unlock 7.6.727.43 contains signed MiUsbDriver.exe. Archive and installer hashes are pinned before automatic launch for matching Xiaomi/Redmi/POCO devices."
     },
     {
       "id": "motorola-usb",
