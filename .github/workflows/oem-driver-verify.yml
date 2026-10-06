@@ -1,0 +1,85 @@
+name: OEM Driver Verify
+
+on:
+  push:
+    branches: [ stable-driver-setup ]
+    paths:
+      - '.github/workflows/oem-driver-verify.yml'
+      - 'DriverBank/oem-sources.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-oem-packages:
+    name: Verify official Samsung and Xiaomi driver packages
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and verify official OEM packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = Join-Path $env:RUNNER_TEMP 'mc-oem-verify'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          $report = [ordered]@{ generatedAtUtc = [DateTime]::UtcNow.ToString('o'); packages = @() }
+
+          # Samsung official developer download. The stable SDP endpoint redirects to Samsung's CDN.
+          $samsungUrl = 'https://developer.samsung.com/SDP/file/a2fcaf64-7aa3-49f7-b06f-9e646590d528'
+          $samsung = Join-Path $work 'SAMSUNG_USB_Driver_for_Mobile_Phones_v1.9.5.0.exe'
+          Invoke-WebRequest -Uri $samsungUrl -OutFile $samsung -MaximumRedirection 10 -UseBasicParsing
+          $samsungSig = Get-AuthenticodeSignature -FilePath $samsung
+          if ($samsungSig.Status -ne 'Valid') { throw "Samsung package signature is $($samsungSig.Status)" }
+          $samsungHash = (Get-FileHash $samsung -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "SAMSUNG_SHA256=$samsungHash"
+          Write-Host "SAMSUNG_SIGNER=$($samsungSig.SignerCertificate.Subject)"
+          $report.packages += [ordered]@{
+            id = 'samsung-usb'
+            version = '1.9.5.0'
+            source = $samsungUrl
+            sha256 = $samsungHash
+            signer = $samsungSig.SignerCertificate.Subject
+            signature = [string]$samsungSig.Status
+          }
+
+          # Xiaomi official unlock package currently contains MiUsbDriver.exe.
+          $xiaomiUrl = 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip'
+          $xiaomiZip = Join-Path $work 'miflash_unlock_7.6.727.43.zip'
+          Invoke-WebRequest -Uri $xiaomiUrl -OutFile $xiaomiZip -UseBasicParsing
+          $xiaomiZipHash = (Get-FileHash $xiaomiZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $xiaomiDir = Join-Path $work 'xiaomi'
+          Expand-Archive -LiteralPath $xiaomiZip -DestinationPath $xiaomiDir -Force
+          $miDriver = Get-ChildItem $xiaomiDir -Recurse -File -Filter 'MiUsbDriver.exe' | Select-Object -First 1
+          if (-not $miDriver) { throw 'MiUsbDriver.exe was not found in the official Xiaomi package.' }
+          $xiaomiSig = Get-AuthenticodeSignature -FilePath $miDriver.FullName
+          if ($xiaomiSig.Status -ne 'Valid') { throw "Xiaomi MiUsbDriver signature is $($xiaomiSig.Status)" }
+          $xiaomiExeHash = (Get-FileHash $miDriver.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $relative = $miDriver.FullName.Substring($xiaomiDir.Length).TrimStart('\')
+          Write-Host "XIAOMI_ZIP_SHA256=$xiaomiZipHash"
+          Write-Host "XIAOMI_DRIVER_SHA256=$xiaomiExeHash"
+          Write-Host "XIAOMI_DRIVER_RELATIVE=$relative"
+          Write-Host "XIAOMI_SIGNER=$($xiaomiSig.SignerCertificate.Subject)"
+          $report.packages += [ordered]@{
+            id = 'xiaomi-usb'
+            version = '7.6.727.43'
+            source = $xiaomiUrl
+            archiveSha256 = $xiaomiZipHash
+            installerRelativePath = $relative
+            installerSha256 = $xiaomiExeHash
+            signer = $xiaomiSig.SignerCertificate.Subject
+            signature = [string]$xiaomiSig.Status
+          }
+
+          $report | ConvertTo-Json -Depth 8 | Set-Content 'oem-driver-verification.json' -Encoding UTF8
+
+      - name: Upload verification report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileConnector-OEM-Driver-Verification
+          path: oem-driver-verification.json
+          if-no-files-found: error
+          retention-days: 30
