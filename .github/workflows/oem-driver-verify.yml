@@ -12,24 +12,18 @@ permissions:
 
 jobs:
   inspect-xiaomi:
-    name: Inspect Xiaomi embedded driver payload
+    name: Locate Xiaomi driver payload
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect
+      - name: Inspect official archive
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $work=Join-Path $env:RUNNER_TEMP 'xiaomi-inspect'
-          New-Item -ItemType Directory -Force -Path $work | Out-Null
-          $zip=Join-Path $work 'mi.zip'
-          Invoke-WebRequest 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip' -OutFile $zip -UseBasicParsing
+          $work=Join-Path $env:RUNNER_TEMP 'xiaomi-locate'; New-Item -ItemType Directory -Force $work | Out-Null
+          $zip=Join-Path $work 'mi.zip'; Invoke-WebRequest 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip' -OutFile $zip -UseBasicParsing
           $outer=Join-Path $work 'outer'; Expand-Archive $zip $outer -Force
-          $exe=Get-ChildItem $outer -Recurse -File -Filter 'MiUsbDriver.exe' | Select-Object -First 1
-          if(-not $exe){throw 'MiUsbDriver.exe missing'}
-          $root=Join-Path $work 'exe'; New-Item -ItemType Directory -Force -Path $root | Out-Null
-          & 7z x -y $exe.FullName "-o$root" | Out-Host
-          Write-Host '=== EXTRACTED FILES ==='
-          Get-ChildItem $root -Recurse -Force | ForEach-Object { Write-Host ($_.FullName.Substring($root.Length).TrimStart('\') + '|LEN=' + $(if($_.PSIsContainer){0}else{$_.Length})) }
-          Write-Host '=== 7Z TECH LIST ==='
-          & 7z l -slt $exe.FullName | Out-Host
+          Write-Host '=== INF CAT SYS DLL EXE CANDIDATES ==='
+          Get-ChildItem $outer -Recurse -File | Where-Object { $_.Extension -match '^\.(inf|cat|sys|dll|exe)$' } | ForEach-Object { Write-Host ($_.FullName.Substring($outer.Length).TrimStart('\') + '|LEN=' + $_.Length) }
+          Write-Host '=== DRIVER-NAMED PATHS ==='
+          Get-ChildItem $outer -Recurse -Force | Where-Object { $_.FullName -match '(?i)driver|usb|adb' } | ForEach-Object { Write-Host $_.FullName.Substring($outer.Length).TrimStart('\') }
