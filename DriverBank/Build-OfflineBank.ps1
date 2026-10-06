@@ -5,6 +5,7 @@ $BankVersion = '1.1.0'
 $UniversalVersion = '1.0.0'
 $UniversalCommit = 'dd8acf4c1e62cc982d3fabaa380abf413640d4f1'
 $UniversalRepo = 'https://github.com/koush/UniversalAdbDriver'
+$UniversalMsiUrl = 'https://github.com/koush/adb.clockworkmod.com/releases/download/v1.0.0/UniversalAdbDriverSetup.msi'
 $Root = Split-Path -Parent $PSScriptRoot
 $Out = Join-Path $Root 'DriverBankOutput'
 $Work = Join-Path $env:TEMP "MobileConnector-DriverBank-$([guid]::NewGuid().ToString('N'))"
@@ -13,29 +14,38 @@ New-Item -ItemType Directory -Force -Path $Out, $Work | Out-Null
 Remove-Item (Join-Path $Out '*') -Recurse -Force -ErrorAction SilentlyContinue
 
 try {
-    $zip = Join-Path $Work 'UniversalAdbDriver.zip'
-    $url = "https://github.com/koush/UniversalAdbDriver/archive/$UniversalCommit.zip"
+    # Get the pinned source only for license evidence.
+    $sourceZip = Join-Path $Work 'UniversalAdbDriver-source.zip'
+    $sourceUrl = "https://github.com/koush/UniversalAdbDriver/archive/$UniversalCommit.zip"
     Write-Host "Downloading pinned UniversalAdbDriver source: $UniversalCommit"
-    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-
+    Invoke-WebRequest -Uri $sourceUrl -OutFile $sourceZip -UseBasicParsing
     $src = Join-Path $Work 'src'
-    Expand-Archive -Path $zip -DestinationPath $src -Force
+    Expand-Archive -Path $sourceZip -DestinationPath $src -Force
     $repoRoot = Get-ChildItem $src -Directory | Select-Object -First 1
     if (-not $repoRoot) { throw 'UniversalAdbDriver source archive did not contain a root directory.' }
-
     $license = Join-Path $repoRoot.FullName 'LICENSE'
-    $driverDir = Join-Path $repoRoot.FullName 'usb_driver'
-    $inf = Join-Path $driverDir 'android_winusb.inf'
     if (-not (Test-Path $license -PathType Leaf)) { throw 'UniversalAdbDriver LICENSE is missing.' }
-    if (-not (Test-Path $inf -PathType Leaf)) { throw 'android_winusb.inf is missing.' }
-
     $licenseText = Get-Content $license -Raw
-    if ($licenseText -notmatch 'Apache License, Version 2\.0') {
-        throw 'UniversalAdbDriver license was not recognized as Apache-2.0.'
-    }
+    if ($licenseText -notmatch 'Apache License, Version 2\.0') { throw 'UniversalAdbDriver license was not recognized as Apache-2.0.' }
+
+    # Use the published release package rather than unsigned catalog placeholders from source.
+    $msi = Join-Path $Work 'UniversalAdbDriverSetup.msi'
+    Write-Host "Downloading UniversalAdbDriver release v$UniversalVersion"
+    Invoke-WebRequest -Uri $UniversalMsiUrl -OutFile $msi -UseBasicParsing
+    if ((Get-Item $msi).Length -lt 1000000) { throw 'Downloaded UniversalAdbDriver MSI is unexpectedly small.' }
+
+    $extract = Join-Path $Work 'msi'
+    New-Item -ItemType Directory -Force -Path $extract | Out-Null
+    $args = @('/a', "`"$msi`"", '/qn', "TARGETDIR=`"$extract`"")
+    $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList $args -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "MSI administrative extraction failed with exit code $($p.ExitCode)." }
+
+    $inf = Get-ChildItem $extract -Recurse -Filter 'android_winusb.inf' -File | Select-Object -First 1
+    if (-not $inf) { throw 'android_winusb.inf was not found in the release MSI.' }
+    $driverDir = $inf.Directory.FullName
 
     $cats = Get-ChildItem $driverDir -Filter '*.cat' -File
-    if (-not $cats) { throw 'No signed catalog files were found in the universal driver package.' }
+    if (-not $cats) { throw 'No catalog files were found in the release driver package.' }
     $signatureRows = @()
     foreach ($cat in $cats) {
         $sig = Get-AuthenticodeSignature $cat.FullName
@@ -45,14 +55,12 @@ try {
             subject = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { $null }
             thumbprint = if ($sig.SignerCertificate) { $sig.SignerCertificate.Thumbprint } else { $null }
         }
-        if ($sig.Status -ne 'Valid') {
-            throw "Catalog signature is not valid: $($cat.Name) => $($sig.Status)"
-        }
+        if ($sig.Status -ne 'Valid') { throw "Catalog signature is not valid: $($cat.Name) => $($sig.Status)" }
     }
 
     $hardwareIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $vids = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $text = Get-Content $inf -Raw
+    $text = Get-Content $inf.FullName -Raw
     $matches = [regex]::Matches($text, 'USB\\VID_([0-9A-Fa-f]{4})&PID_([0-9A-Fa-f]{4})(?:&MI_([0-9A-Fa-f]{2}))?')
     foreach ($m in $matches) {
         $id = "USB\VID_$($m.Groups[1].Value.ToUpperInvariant())&PID_$($m.Groups[2].Value.ToUpperInvariant())"
@@ -70,6 +78,7 @@ try {
     $coverage = [ordered]@{
         packageId = 'universal-adb-clockworkmod'
         sourceCommit = $UniversalCommit
+        releaseUrl = $UniversalMsiUrl
         hardwareIdCount = $hardwareIds.Count
         vendorIds = @($vids | Sort-Object)
         hardwareIds = @($hardwareIds | Sort-Object)
@@ -89,6 +98,7 @@ try {
     $packageZip = Join-Path $Out "universal-adb-clockworkmod-$UniversalVersion.zip"
     Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $packageZip -CompressionLevel Optimal -Force
     $packageHash = (Get-FileHash $packageZip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $msiHash = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLowerInvariant()
 
     Copy-Item (Join-Path $PSScriptRoot 'manifest.json') (Join-Path $Out 'manifest.json') -Force
     Copy-Item (Join-Path $PSScriptRoot 'manifest.schema.json') (Join-Path $Out 'manifest.schema.json') -Force
@@ -103,6 +113,8 @@ try {
                 version = $UniversalVersion
                 source = $UniversalRepo
                 sourceCommit = $UniversalCommit
+                releaseUrl = $UniversalMsiUrl
+                releaseMsiSha256 = $msiHash
                 license = 'Apache-2.0'
                 relativePath = "universal-adb-clockworkmod-$UniversalVersion.zip"
                 sha256 = $packageHash
@@ -122,6 +134,7 @@ Bundled fallback package:
 - UniversalAdbDriver by Koushik Dutta / ClockworkMod
 - Source: $UniversalRepo
 - Commit: $UniversalCommit
+- Published installer: $UniversalMsiUrl
 - License: Apache-2.0
 
 OEM packages listed in manifest.json are metadata-only unless their bundlePolicy is verified-redistributable.
