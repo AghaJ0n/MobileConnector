@@ -31,7 +31,7 @@ jobs:
       - name: Verify output
         shell: pwsh
         run: |
-          $zip = 'MobileConnector-DriverBank-v1.1.1.zip'
+          $zip = 'MobileConnector-DriverBank-v1.2.0.zip'
           $sha = "$zip.sha256.txt"
           if (-not (Test-Path $zip -PathType Leaf)) { throw "Missing $zip" }
           if (-not (Test-Path $sha -PathType Leaf)) { throw "Missing $sha" }
@@ -43,10 +43,10 @@ jobs:
       - name: Upload driver bank artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-DriverBank-v1.1.1
+          name: MobileConnector-DriverBank-v1.2.0
           path: |
-            MobileConnector-DriverBank-v1.1.1.zip
-            MobileConnector-DriverBank-v1.1.1.zip.sha256.txt
+            MobileConnector-DriverBank-v1.2.0.zip
+            MobileConnector-DriverBank-v1.2.0.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 30

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bankVersion": "1.1.1",
+  "bankVersion": "1.2.0",
   "generatedFor": "MobileConnector",
   "platform": "windows-x64",
   "matching": {
@@ -94,7 +94,7 @@
       "vendor": "Xiaomi",
       "usbVendorIds": ["2717"],
       "sourceType": "official-oem",
-      "sourceUrl": "https://web.vip.miui.com/page/info/mio/mio/detail?postId=18464849&app_version=dev.20051",
+      "sourceUrl": "https://www.mi.com/global/support/",
       "installKind": "exe-or-inf",
       "bundlePolicy": "review-required",
       "offlinePackage": null,
@@ -105,7 +105,7 @@
       "vendor": "OPPO",
       "usbVendorIds": ["22D9"],
       "sourceType": "vendor-id-known-oem-package-pending",
-      "sourceUrl": null,
+      "sourceUrl": "https://support.oppo.com/",
       "installKind": "exe-or-inf",
       "bundlePolicy": "source-and-license-pending",
       "offlinePackage": null,
@@ -188,7 +188,7 @@
         "subdirectory": "usb_driver",
         "license": "Apache-2.0"
       },
-      "notes": "Evaluated as a universal fallback but rejected for shipping: both the source package and published v1.0.0 MSI expose CAT files reported as NotSigned on Windows Server 2025 CI. Kept only as hardware-ID reference metadata."
+      "notes": "Old driver binaries are rejected because their CAT files are reported NotSigned on current Windows CI. The Apache-2.0 INF is used only to generate historical VID/PID detection metadata; none of its driver binaries are installed."
     }
   ]
 }
