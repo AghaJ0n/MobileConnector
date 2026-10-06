@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer with integrated Driver Bank
+    name: Windows installer with Driver Bank v1.3.0
     runs-on: windows-latest
 
     steps:
@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: .\Build-Release.ps1
 
-      - name: Prepare Driver Bank v1.2.0
+      - name: Prepare Driver Bank v1.3.0
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -51,15 +51,15 @@ jobs:
           }
 
           @'
-          MobileConnector Driver Bank v1.2.0
+          MobileConnector Driver Bank v1.3.0
 
-          The setup does not preinstall a collection of Android drivers.
-          MobileConnector detects the connected USB phone first and only installs a matching offline package if that package is signed and redistribution-approved.
-          Restricted OEM packages remain metadata-only and MobileConnector directs the user to the official vendor source.
+          Setup does not preinstall a collection of Android drivers.
+          Samsung and Xiaomi packages are not redistributed inside Setup. When required, MobileConnector downloads the pinned package directly from the OEM after explicit user approval, verifies SHA-256 and Authenticode, and caches the verified package locally for later offline repair.
+          Other OEMs remain metadata-only until their official acquisition path is verified.
           '@ | Set-Content (Join-Path $bankDest 'BANK-NOTICE.txt') -Encoding UTF8
 
           $catalog = Get-Content (Join-Path $bankDest 'detection-catalog.json') -Raw | ConvertFrom-Json -Depth 20
-          if ($catalog.bankVersion -ne '1.2.0') { throw "Unexpected bank version: $($catalog.bankVersion)" }
+          if ($catalog.bankVersion -ne '1.3.0') { throw "Unexpected bank version: $($catalog.bankVersion)" }
           if ([int]$catalog.exactMatchCount -lt 100) { throw "Detection catalog is unexpectedly small: $($catalog.exactMatchCount)" }
           Write-Host "Driver Bank ready: version=$($catalog.bankVersion), exact IDs=$($catalog.exactMatchCount)"
 
@@ -74,7 +74,6 @@ jobs:
             "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe",
             "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
           ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-
           if (-not $iscc) {
             $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
             if ($cmd) { $iscc = $cmd.Source }
@@ -96,7 +95,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-Setup-v4.8.3-DriverBank-v1.2.0
+          name: MobileConnector-Setup-v4.8.3-DriverBank-v1.3.0
           path: |
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe.sha256.txt

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bankVersion": "1.2.0",
+  "bankVersion": "1.3.0",
   "generatedFor": "MobileConnector",
   "platform": "windows-x64",
   "matching": {
@@ -11,6 +11,8 @@
       "vendor-id",
       "windows-driver-store",
       "verified-bundled-oem",
+      "verified-user-cached-oem",
+      "verified-direct-oem-download",
       "windows-update",
       "manual-oem-package"
     ]
@@ -54,7 +56,7 @@
       "installKind": "inf",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Official Google USB Driver metadata only; do not bundle without separate redistribution rights."
+      "notes": "Official Google USB Driver metadata only."
     },
     {
       "id": "samsung-usb",
@@ -62,10 +64,11 @@
       "usbVendorIds": ["04E8"],
       "sourceType": "official-oem",
       "sourceUrl": "https://developer.samsung.com/android-usb-driver",
-      "installKind": "exe-or-inf",
+      "installKind": "exe",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Official Samsung package metadata only; do not bundle without separate redistribution rights."
+      "runtimePolicy": "direct-oem-download-verify-cache",
+      "notes": "v1.9.5.0 is downloaded directly by the end user from Samsung, SHA-256 pinned, Authenticode verified, then cached locally."
     },
     {
       "id": "motorola-usb",
@@ -75,8 +78,7 @@
       "sourceUrl": "https://en-emea.support.motorola.com/app/usb-drivers",
       "installKind": "exe",
       "bundlePolicy": "review-required",
-      "offlinePackage": null,
-      "notes": "Tier-1 OEM metadata for Moto G, Edge and Razr families."
+      "offlinePackage": null
     },
     {
       "id": "huawei-usb",
@@ -86,19 +88,19 @@
       "sourceUrl": "https://consumer.huawei.com/en/support/",
       "installKind": "exe-or-inf",
       "bundlePolicy": "review-required",
-      "offlinePackage": null,
-      "notes": "Tier-1 OEM metadata for P, Mate and Nova families."
+      "offlinePackage": null
     },
     {
       "id": "xiaomi-usb",
       "vendor": "Xiaomi",
       "usbVendorIds": ["2717"],
       "sourceType": "official-oem",
-      "sourceUrl": "https://www.mi.com/global/support/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "review-required",
+      "sourceUrl": "https://www.miui.com/unlock/download.html",
+      "installKind": "exe-from-official-zip",
+      "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Tier-1 OEM metadata for Xiaomi, Redmi and POCO families."
+      "runtimePolicy": "direct-oem-download-verify-cache",
+      "notes": "Official Mi Unlock 7.6.727.43 contains signed MiUsbDriver.exe. Archive and installer hashes are pinned before launch."
     },
     {
       "id": "oppo-usb",
@@ -108,8 +110,7 @@
       "sourceUrl": "https://support.oppo.com/",
       "installKind": "exe-or-inf",
       "bundlePolicy": "source-and-license-pending",
-      "offlinePackage": null,
-      "notes": "Tier-1 metadata for Reno, Find and A families."
+      "offlinePackage": null
     },
     {
       "id": "sony-usb",

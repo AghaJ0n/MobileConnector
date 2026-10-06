@@ -1,7 +1,8 @@
 {
-  "schemaVersion": 1,
-  "checkedAtUtc": "2026-10-06T00:00:00Z",
-  "policy": "Only packages with verified Windows signatures and explicit redistribution permission may be embedded. Restricted or unclear OEM packages stay as source metadata and may be downloaded by the end user from the official vendor instead.",
+  "schemaVersion": 2,
+  "bankVersion": "1.3.0",
+  "checkedAtUtc": "2026-10-06T08:26:16Z",
+  "policy": "Restricted OEM packages are never redistributed by MobileConnector. When permitted for end-user use, the app may download the package directly from the OEM, pin its SHA-256, verify the Windows Authenticode signer, cache it locally for later offline repair, and launch only that verified OEM installer.",
   "sources": [
     {
       "vendor": "Samsung",
@@ -10,8 +11,42 @@
       "latestKnownVersion": "1.9.5.0",
       "latestKnownDate": "2026-05-06",
       "redistributionStatus": "restricted",
-      "bankAction": "metadata-only",
-      "notes": "Samsung Developer EULA does not grant general third-party redistribution rights."
+      "bankAction": "end-user-direct-download-cache",
+      "notes": "Samsung Developer EULA does not grant general third-party redistribution rights, so the binary is not embedded. MobileConnector downloads it directly from Samsung only after user approval.",
+      "download": {
+        "mode": "end-user-direct",
+        "url": "https://developer.samsung.com/SDP/file/a2fcaf64-7aa3-49f7-b06f-9e646590d528",
+        "fileName": "SAMSUNG_USB_Driver_for_Mobile_Phones_v1.9.5.0.exe",
+        "archiveKind": "exe",
+        "version": "1.9.5.0",
+        "sha256": "0ecc9e47d836a7cff7215ec9cdf33dc7f3e416a7d5ededad522b978b2eb84a20",
+        "installerRelativePath": null,
+        "installerSha256": "0ecc9e47d836a7cff7215ec9cdf33dc7f3e416a7d5ededad522b978b2eb84a20",
+        "expectedSignerContains": "Samsung Electronics CO., LTD.",
+        "cacheAfterDownload": true
+      }
+    },
+    {
+      "vendor": "Xiaomi",
+      "packageId": "xiaomi-usb",
+      "officialUrl": "https://www.miui.com/unlock/download.html",
+      "latestKnownVersion": "7.6.727.43",
+      "latestKnownDate": "2026-10-06",
+      "redistributionStatus": "restricted-or-unclear",
+      "bankAction": "end-user-direct-download-cache",
+      "notes": "Xiaomi's official unlock package contains MiUsbDriver.exe. The archive is not embedded; MobileConnector downloads the pinned official archive after user approval and verifies the signed MiUsbDriver.exe before launch.",
+      "download": {
+        "mode": "end-user-direct",
+        "url": "https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip",
+        "fileName": "miflash_unlock_7.6.727.43.zip",
+        "archiveKind": "zip",
+        "version": "7.6.727.43",
+        "sha256": "99a3cd6186a9135c319652556cfb8c176743844af1b63070b81f9f4919d064b0",
+        "installerRelativePath": "MiUsbDriver.exe",
+        "installerSha256": "c2e5ed7ddc85312608b3cd53fdf812fe11277718f3ea62a9d2ca9ba8c42309df",
+        "expectedSignerContains": "北京小米智能科技有限公司",
+        "cacheAfterDownload": true
+      }
     },
     {
       "vendor": "Google",
@@ -21,7 +56,7 @@
       "latestKnownDate": null,
       "redistributionStatus": "restricted",
       "bankAction": "metadata-only",
-      "notes": "Android SDK terms restrict redistribution except where a separate third-party/open-source license applies."
+      "notes": "Official Google USB Driver remains metadata-only until a redistribution path suitable for this product is established."
     },
     {
       "vendor": "Motorola",
@@ -31,17 +66,7 @@
       "latestKnownDate": null,
       "redistributionStatus": "review-required",
       "bankAction": "metadata-only",
-      "notes": "Official Windows downloads are available; redistribution permission has not been established."
-    },
-    {
-      "vendor": "Xiaomi",
-      "packageId": "xiaomi-usb",
-      "officialUrl": "https://www.mi.com/global/support/",
-      "latestKnownVersion": null,
-      "latestKnownDate": null,
-      "redistributionStatus": "review-required",
-      "bankAction": "metadata-only",
-      "notes": "Keep package metadata only until a current official signed package and redistribution terms are verified."
+      "notes": "Official Windows downloads are available; direct-download verification is planned next."
     },
     {
       "vendor": "Huawei",
@@ -51,7 +76,7 @@
       "latestKnownDate": null,
       "redistributionStatus": "review-required",
       "bankAction": "metadata-only",
-      "notes": "Keep package metadata only until a current official signed package and redistribution terms are verified."
+      "notes": "Keep package metadata only until a current official signed package and end-user acquisition path are verified."
     },
     {
       "vendor": "OPPO",
@@ -61,7 +86,7 @@
       "latestKnownDate": null,
       "redistributionStatus": "source-and-license-pending",
       "bankAction": "metadata-only",
-      "notes": "No redistribution-approved offline package has been accepted yet."
+      "notes": "No verified direct acquisition path has been accepted yet."
     }
   ]
 }

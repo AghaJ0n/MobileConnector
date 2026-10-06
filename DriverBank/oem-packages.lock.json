@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "verifiedAtUtc": "2026-10-06T08:26:12Z",
+  "environment": "GitHub Actions windows-latest / Windows Server 2025",
+  "packages": [
+    {
+      "id": "samsung-usb",
+      "version": "1.9.5.0",
+      "source": "https://developer.samsung.com/SDP/file/a2fcaf64-7aa3-49f7-b06f-9e646590d528",
+      "sha256": "0ecc9e47d836a7cff7215ec9cdf33dc7f3e416a7d5ededad522b978b2eb84a20",
+      "signature": "Valid",
+      "signer": "Samsung Electronics CO., LTD."
+    },
+    {
+      "id": "xiaomi-usb",
+      "version": "7.6.727.43",
+      "source": "https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip",
+      "archiveSha256": "99a3cd6186a9135c319652556cfb8c176743844af1b63070b81f9f4919d064b0",
+      "installerRelativePath": "MiUsbDriver.exe",
+      "installerSha256": "c2e5ed7ddc85312608b3cd53fdf812fe11277718f3ea62a9d2ca9ba8c42309df",
+      "signature": "Valid",
+      "signer": "北京小米智能科技有限公司"
+    }
+  ]
+}
