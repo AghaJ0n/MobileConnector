@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   verify-oem-packages:
-    name: Verify official Samsung and Xiaomi driver packages
+    name: Verify official Samsung Xiaomi and Google driver packages
     runs-on: windows-latest
 
     steps:
@@ -28,25 +28,18 @@ jobs:
           New-Item -ItemType Directory -Force -Path $work | Out-Null
           $report = [ordered]@{ generatedAtUtc = [DateTime]::UtcNow.ToString('o'); packages = @() }
 
-          # Samsung official developer download. The stable SDP endpoint redirects to Samsung's CDN.
+          # Samsung official developer download.
           $samsungUrl = 'https://developer.samsung.com/SDP/file/a2fcaf64-7aa3-49f7-b06f-9e646590d528'
           $samsung = Join-Path $work 'SAMSUNG_USB_Driver_for_Mobile_Phones_v1.9.5.0.exe'
           Invoke-WebRequest -Uri $samsungUrl -OutFile $samsung -MaximumRedirection 10 -UseBasicParsing
           $samsungSig = Get-AuthenticodeSignature -FilePath $samsung
           if ($samsungSig.Status -ne 'Valid') { throw "Samsung package signature is $($samsungSig.Status)" }
           $samsungHash = (Get-FileHash $samsung -Algorithm SHA256).Hash.ToLowerInvariant()
+          $report.packages += [ordered]@{ id='samsung-usb'; version='1.9.5.0'; source=$samsungUrl; sha256=$samsungHash; signer=$samsungSig.SignerCertificate.Subject; signature=[string]$samsungSig.Status }
           Write-Host "SAMSUNG_SHA256=$samsungHash"
           Write-Host "SAMSUNG_SIGNER=$($samsungSig.SignerCertificate.Subject)"
-          $report.packages += [ordered]@{
-            id = 'samsung-usb'
-            version = '1.9.5.0'
-            source = $samsungUrl
-            sha256 = $samsungHash
-            signer = $samsungSig.SignerCertificate.Subject
-            signature = [string]$samsungSig.Status
-          }
 
-          # Xiaomi official unlock package currently contains MiUsbDriver.exe.
+          # Xiaomi official unlock package contains MiUsbDriver.exe.
           $xiaomiUrl = 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip'
           $xiaomiZip = Join-Path $work 'miflash_unlock_7.6.727.43.zip'
           Invoke-WebRequest -Uri $xiaomiUrl -OutFile $xiaomiZip -UseBasicParsing
@@ -59,20 +52,32 @@ jobs:
           if ($xiaomiSig.Status -ne 'Valid') { throw "Xiaomi MiUsbDriver signature is $($xiaomiSig.Status)" }
           $xiaomiExeHash = (Get-FileHash $miDriver.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           $relative = $miDriver.FullName.Substring($xiaomiDir.Length).TrimStart('\')
+          $report.packages += [ordered]@{ id='xiaomi-usb'; version='7.6.727.43'; source=$xiaomiUrl; archiveSha256=$xiaomiZipHash; installerRelativePath=$relative; installerSha256=$xiaomiExeHash; signer=$xiaomiSig.SignerCertificate.Subject; signature=[string]$xiaomiSig.Status }
           Write-Host "XIAOMI_ZIP_SHA256=$xiaomiZipHash"
           Write-Host "XIAOMI_DRIVER_SHA256=$xiaomiExeHash"
-          Write-Host "XIAOMI_DRIVER_RELATIVE=$relative"
           Write-Host "XIAOMI_SIGNER=$($xiaomiSig.SignerCertificate.Subject)"
-          $report.packages += [ordered]@{
-            id = 'xiaomi-usb'
-            version = '7.6.727.43'
-            source = $xiaomiUrl
-            archiveSha256 = $xiaomiZipHash
-            installerRelativePath = $relative
-            installerSha256 = $xiaomiExeHash
-            signer = $xiaomiSig.SignerCertificate.Subject
-            signature = [string]$xiaomiSig.Status
-          }
+
+          # Google official USB driver ZIP (Pixel/Nexus). Verify package catalog signature.
+          $googleUrl = 'https://dl.google.com/android/repository/latest_usb_driver_windows.zip'
+          $googleZip = Join-Path $work 'latest_usb_driver_windows.zip'
+          Invoke-WebRequest -Uri $googleUrl -OutFile $googleZip -UseBasicParsing
+          $googleZipHash = (Get-FileHash $googleZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $googleDir = Join-Path $work 'google'
+          Expand-Archive -LiteralPath $googleZip -DestinationPath $googleDir -Force
+          $googleInf = Get-ChildItem $googleDir -Recurse -File -Filter 'android_winusb.inf' | Select-Object -First 1
+          $googleCat = Get-ChildItem $googleDir -Recurse -File -Filter '*.cat' | Select-Object -First 1
+          if (-not $googleInf -or -not $googleCat) { throw 'Google USB driver INF/CAT was not found.' }
+          $googleCatSig = Get-AuthenticodeSignature -FilePath $googleCat.FullName
+          if ($googleCatSig.Status -ne 'Valid') { throw "Google catalog signature is $($googleCatSig.Status)" }
+          $googleInfHash = (Get-FileHash $googleInf.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $googleCatHash = (Get-FileHash $googleCat.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $googleInfRelative = $googleInf.FullName.Substring($googleDir.Length).TrimStart('\')
+          $report.packages += [ordered]@{ id='google-usb'; version='latest-verified-2026-10-06'; source=$googleUrl; archiveSha256=$googleZipHash; infRelativePath=$googleInfRelative; infSha256=$googleInfHash; catSha256=$googleCatHash; signer=$googleCatSig.SignerCertificate.Subject; signature=[string]$googleCatSig.Status }
+          Write-Host "GOOGLE_ZIP_SHA256=$googleZipHash"
+          Write-Host "GOOGLE_INF_SHA256=$googleInfHash"
+          Write-Host "GOOGLE_CAT_SHA256=$googleCatHash"
+          Write-Host "GOOGLE_INF_RELATIVE=$googleInfRelative"
+          Write-Host "GOOGLE_SIGNER=$($googleCatSig.SignerCertificate.Subject)"
 
           $report | ConvertTo-Json -Depth 8 | Set-Content 'oem-driver-verification.json' -Encoding UTF8
 
