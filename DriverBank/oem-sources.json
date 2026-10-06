@@ -1,8 +1,8 @@
 {
-  "schemaVersion": 4,
-  "bankVersion": "1.5.0",
-  "checkedAtUtc": "2026-10-06T11:17:00Z",
-  "policy": "MobileConnector never treats a detected brand as permission to install an arbitrary driver. Restricted OEM binaries are not redistributed. Direct downloads are enabled only when the exact package hash and Windows signature have been verified; every other vendor is routed to its official support source.",
+  "schemaVersion": 5,
+  "bankVersion": "1.6.0",
+  "checkedAtUtc": "2026-10-06T11:55:01Z",
+  "policy": "Known-phone driver repair is performed by the installed MobileConnector Driver Broker service. Packages are downloaded only from pinned OEM endpoints, SHA-256 verified, signature checked, and installed in the background. Restricted OEM binaries are never redistributed inside Setup.",
   "sources": [
     {
       "vendor": "Samsung",
@@ -10,13 +10,13 @@
       "officialUrl": "https://developer.samsung.com/android-usb-driver",
       "latestKnownVersion": "1.9.5.0",
       "redistributionStatus": "restricted",
-      "bankAction": "end-user-direct-download-cache",
+      "bankAction": "broker-direct-download-silent",
       "download": {
         "mode": "end-user-direct",
         "url": "https://developer.samsung.com/SDP/file/a2fcaf64-7aa3-49f7-b06f-9e646590d528",
         "fileName": "SAMSUNG_USB_Driver_for_Mobile_Phones_v1.9.5.0.exe",
         "archiveKind": "exe",
-        "installMode": "exe",
+        "installMode": "silent-exe",
         "version": "1.9.5.0",
         "sha256": "0ecc9e47d836a7cff7215ec9cdf33dc7f3e416a7d5ededad522b978b2eb84a20",
         "installerRelativePath": null,
@@ -31,18 +31,18 @@
       "officialUrl": "https://www.miui.com/unlock/download.html",
       "latestKnownVersion": "7.6.727.43",
       "redistributionStatus": "restricted-or-unclear",
-      "bankAction": "end-user-direct-download-cache",
+      "bankAction": "broker-direct-signed-inf",
       "download": {
         "mode": "end-user-direct",
         "url": "https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip",
         "fileName": "miflash_unlock_7.6.727.43.zip",
-        "archiveKind": "zip",
-        "installMode": "exe",
+        "archiveKind": "driver-zip",
+        "installMode": "signed-inf",
         "version": "7.6.727.43",
         "sha256": "99a3cd6186a9135c319652556cfb8c176743844af1b63070b81f9f4919d064b0",
-        "installerRelativePath": "MiUsbDriver.exe",
-        "installerSha256": "c2e5ed7ddc85312608b3cd53fdf812fe11277718f3ea62a9d2ca9ba8c42309df",
-        "expectedSignerContains": "北京小米智能科技有限公司",
+        "installerRelativePath": "driver\\win10\\android_winusb.inf",
+        "installerSha256": "5c9197a898c0c3caf1bd84eacef26c0aa66d098ae19b139d7be0760b07a04f39",
+        "expectedSignerContains": "Microsoft Windows Hardware Compatibility Publisher",
         "cacheAfterDownload": true
       }
     },
@@ -52,7 +52,7 @@
       "officialUrl": "https://developer.android.com/studio/run/win-usb",
       "latestKnownVersion": "latest-verified-2026-10-06",
       "redistributionStatus": "restricted",
-      "bankAction": "end-user-direct-download-cache",
+      "bankAction": "broker-direct-signed-inf",
       "download": {
         "mode": "end-user-direct",
         "url": "https://dl.google.com/android/repository/latest_usb_driver_windows.zip",

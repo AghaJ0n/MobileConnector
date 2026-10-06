@@ -5,39 +5,70 @@ on:
     branches: [ stable-driver-setup ]
     paths:
       - '.github/workflows/oem-driver-verify.yml'
+      - 'DriverBank/oem-sources.json'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  verify-xiaomi-inf:
-    name: Verify Xiaomi signed INF payload
+  verify-oem-packages:
+    name: Verify pinned Google Samsung and Xiaomi driver sources
     runs-on: windows-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify official Xiaomi Windows driver
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify pinned packages
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $work=Join-Path $env:RUNNER_TEMP 'xiaomi-verify'; New-Item -ItemType Directory -Force $work | Out-Null
-          $zip=Join-Path $work 'mi.zip'
-          Invoke-WebRequest 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip' -OutFile $zip -UseBasicParsing
-          $zipHash=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if($zipHash -ne '99a3cd6186a9135c319652556cfb8c176743844af1b63070b81f9f4919d064b0'){throw "Xiaomi archive hash changed: $zipHash"}
-          $root=Join-Path $work 'outer'; Expand-Archive $zip $root -Force
-          $inf=Join-Path $root 'driver\win10\android_winusb.inf'
-          if(-not (Test-Path $inf)){throw 'Xiaomi Win10 INF missing'}
-          $infHash=(Get-FileHash $inf -Algorithm SHA256).Hash.ToLowerInvariant()
-          Write-Host "XIAOMI_INF_SHA256=$infHash"
-          foreach($catName in @('xiaomiwinusba64.cat','xiaomiwinusb86.cat')){
-            $cat=Join-Path $root ('driver\win10\'+$catName)
-            if(-not (Test-Path $cat)){throw "Missing CAT: $catName"}
-            $sig=Get-AuthenticodeSignature $cat
-            $hash=(Get-FileHash $cat -Algorithm SHA256).Hash.ToLowerInvariant()
-            Write-Host "XIAOMI_CAT=$catName"
-            Write-Host "XIAOMI_CAT_SHA256=$hash"
-            Write-Host "XIAOMI_CAT_STATUS=$($sig.Status)"
-            Write-Host "XIAOMI_CAT_SIGNER=$($sig.SignerCertificate.Subject)"
-            if($sig.Status -ne 'Valid'){throw "$catName signature is $($sig.Status)"}
+          $sources = Get-Content 'DriverBank\oem-sources.json' -Raw | ConvertFrom-Json -Depth 20
+          $work = Join-Path $env:RUNNER_TEMP 'mc-oem-verify'
+          New-Item -ItemType Directory -Force $work | Out-Null
+
+          function Hash([string]$Path) { (Get-FileHash $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+          function Source([string]$Vendor) { $sources.sources | Where-Object vendor -eq $Vendor | Select-Object -First 1 }
+          function Verify-Sig([string]$Path,[string]$Expected) {
+            $sig=Get-AuthenticodeSignature $Path
+            if($sig.Status -ne 'Valid'){throw "Invalid signature: $Path ($($sig.Status))"}
+            if(-not $sig.SignerCertificate.Subject.Contains($Expected,[System.StringComparison]::OrdinalIgnoreCase)){throw "Unexpected signer: $($sig.SignerCertificate.Subject)"}
           }
+
+          # Google signed INF/CAT
+          $g=Source 'Google'; $gd=$g.download
+          $gz=Join-Path $work $gd.fileName; Invoke-WebRequest $gd.url -OutFile $gz -UseBasicParsing
+          if((Hash $gz) -ne $gd.sha256){throw 'Google archive hash mismatch'}
+          $gr=Join-Path $work 'google'; Expand-Archive $gz $gr -Force
+          $gi=Join-Path $gr ($gd.installerRelativePath -replace '\\','\')
+          if((Hash $gi) -ne $gd.installerSha256){throw 'Google INF hash mismatch'}
+          $gt=Get-Content $gi -Raw
+          $gm=[regex]::Match($gt,'(?im)^\s*CatalogFile\.NTamd64\s*=\s*([^;\r\n]+)')
+          if(-not $gm.Success){throw 'Google amd64 CatalogFile missing'}
+          $gc=Join-Path (Split-Path $gi) $gm.Groups[1].Value.Trim().Trim('"')
+          Verify-Sig $gc $gd.expectedSignerContains
+
+          # Xiaomi signed Win10 INF/CAT from the official Mi Unlock archive.
+          $x=Source 'Xiaomi'; $xd=$x.download
+          $xz=Join-Path $work $xd.fileName; Invoke-WebRequest $xd.url -OutFile $xz -UseBasicParsing
+          if((Hash $xz) -ne $xd.sha256){throw 'Xiaomi archive hash mismatch'}
+          $xr=Join-Path $work 'xiaomi'; Expand-Archive $xz $xr -Force
+          $xi=Join-Path $xr ($xd.installerRelativePath -replace '\\','\')
+          if((Hash $xi) -ne $xd.installerSha256){throw 'Xiaomi INF hash mismatch'}
+          $xt=Get-Content $xi -Raw
+          $xm=[regex]::Match($xt,'(?im)^\s*CatalogFile\.NTamd64\s*=\s*([^;\r\n]+)')
+          if(-not $xm.Success){throw 'Xiaomi amd64 CatalogFile missing'}
+          $xc=Join-Path (Split-Path $xi) $xm.Groups[1].Value.Trim().Trim('"')
+          Verify-Sig $xc $xd.expectedSignerContains
+
+          # Samsung official NSIS package. Broker runs this pinned package with /S under LocalSystem.
+          $s=Source 'Samsung'; $sd=$s.download
+          $se=Join-Path $work $sd.fileName; Invoke-WebRequest $sd.url -OutFile $se -MaximumRedirection 10 -UseBasicParsing
+          if((Hash $se) -ne $sd.sha256){throw 'Samsung package hash mismatch'}
+          Verify-Sig $se $sd.expectedSignerContains
+          $list = & 7z l $se 2>&1 | Out-String
+          if($LASTEXITCODE -ne 0 -or $list -notmatch 'NSIS'){throw 'Samsung package is no longer recognized as NSIS'}
+          if($sd.installMode -ne 'silent-exe'){throw 'Samsung install mode must remain silent-exe'}
+
+          Write-Host 'Verified Google signed INF, Xiaomi signed INF, and Samsung signed silent NSIS package.'

@@ -1,9 +1,6 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.IO.Compression;
-using System.Net.Http;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -59,7 +56,6 @@ internal sealed record UsbPhone(
 internal sealed class DriverBankService
 {
     private static readonly Regex IdRx = new(@"VID_([0-9A-F]{4})(?:&PID_([0-9A-F]{4}))?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly HttpClient Http = CreateHttpClient();
     private readonly string _root = Path.Combine(AppContext.BaseDirectory, "DriverBank");
     private readonly Dictionary<string, string> _vendors = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _urls = new(StringComparer.OrdinalIgnoreCase);
@@ -85,7 +81,6 @@ function P([string]$id,[string]$key) {
   return ''
 }
 @((Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_*' }) | ForEach-Object {
-  $h=Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_HardwareIds' -ErrorAction SilentlyContinue
   $p=Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_ProblemCode' -ErrorAction SilentlyContinue
   $pc=0; if($null -ne $p -and $null -ne $p.Data){$pc=[int]$p.Data}
   [pscustomobject]@{
@@ -97,7 +92,6 @@ function P([string]$id,[string]$key) {
     Manufacturer=P $_.InstanceId 'DEVPKEY_Device_Manufacturer'
     BusDescription=P $_.InstanceId 'DEVPKEY_Device_BusReportedDeviceDesc'
     DeviceDescription=P $_.InstanceId 'DEVPKEY_Device_DeviceDesc'
-    HardwareIds=@($h.Data)
   }
 }) | ConvertTo-Json -Compress -Depth 4";
 
@@ -191,6 +185,12 @@ function P([string]$id,[string]$key) {
             .ToArray();
     }
 
+    public async Task InstallOfficialDownloadAsync(UsbPhone phone, CancellationToken token = default)
+    {
+        var source = phone.DirectDownload ?? throw new InvalidOperationException("برای این دستگاه مسیر دانلود مستقیم تأییدشده وجود ندارد.");
+        await DriverBrokerClient.RequestRepairAsync(source.Vendor, token);
+    }
+
     public async Task InstallOfflineAsync(UsbPhone phone, CancellationToken token = default)
     {
         if (phone.OfflinePackage is null) throw new InvalidOperationException("بسته آفلاین مناسب پیدا نشد.");
@@ -204,88 +204,10 @@ function P([string]$id,[string]$key) {
         foreach (string inf in infs)
         {
             token.ThrowIfCancellationRequested();
-            using var p = StartElevated("pnputil.exe", new[] { "/add-driver", inf, "/install" }, hidden: true);
+            using var p = StartElevated("pnputil.exe", new[] { "/add-driver", inf, "/install" });
             await p.WaitForExitAsync(token);
             if (p.ExitCode != 0) throw new InvalidOperationException($"نصب درایور با کد {p.ExitCode} متوقف شد.");
         }
-
-        await ScanDevicesAsync(token);
-    }
-
-    public async Task InstallOfficialDownloadAsync(UsbPhone phone, CancellationToken token = default)
-    {
-        var source = phone.DirectDownload ?? throw new InvalidOperationException("برای این دستگاه مسیر دانلود مستقیم تأییدشده وجود ندارد.");
-        string safeVendor = Regex.Replace(source.Vendor, @"[^A-Za-z0-9._-]", "_");
-        string cacheRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "MobileConnector", "DriverCache", safeVendor, source.Version);
-        Directory.CreateDirectory(cacheRoot);
-
-        string packagePath = Path.Combine(cacheRoot, source.FileName);
-        if (!File.Exists(packagePath) || !HashMatches(packagePath, source.Sha256))
-        {
-            string temp = packagePath + ".download";
-            TryDelete(temp);
-            using var response = await Http.GetAsync(source.Url, HttpCompletionOption.ResponseHeadersRead, token);
-            response.EnsureSuccessStatusCode();
-            await using (var input = await response.Content.ReadAsStreamAsync(token))
-            await using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 128, true))
-                await input.CopyToAsync(output, token);
-
-            if (!HashMatches(temp, source.Sha256))
-            {
-                TryDelete(temp);
-                throw new InvalidOperationException("SHA-256 بسته رسمی با مقدار تأییدشده Driver Bank مطابقت ندارد؛ نصب متوقف شد تا بانک به‌روزرسانی شود.");
-            }
-            File.Move(temp, packagePath, true);
-        }
-
-        string installTarget = packagePath;
-        string? extractRoot = null;
-        if (source.ArchiveKind.Equals("zip", StringComparison.OrdinalIgnoreCase) ||
-            source.ArchiveKind.Equals("driver-zip", StringComparison.OrdinalIgnoreCase))
-        {
-            extractRoot = Path.Combine(cacheRoot, "extracted");
-            if (Directory.Exists(extractRoot)) Directory.Delete(extractRoot, true);
-            Directory.CreateDirectory(extractRoot);
-            ZipFile.ExtractToDirectory(packagePath, extractRoot, true);
-
-            string relative = source.InstallerRelativePath ?? throw new InvalidOperationException("مسیر فایل نصب داخل بسته ZIP مشخص نشده است.");
-            installTarget = Path.Combine(extractRoot, relative.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
-            if (!File.Exists(installTarget))
-            {
-                string fileName = Path.GetFileName(relative);
-                installTarget = Directory.GetFiles(extractRoot, fileName, SearchOption.AllDirectories).FirstOrDefault()
-                    ?? throw new InvalidOperationException($"{fileName} داخل بسته رسمی پیدا نشد.");
-            }
-        }
-
-        if (!HashMatches(installTarget, source.InstallerSha256))
-            throw new InvalidOperationException("SHA-256 فایل نصب با نسخه تأییدشده Driver Bank مطابقت ندارد؛ نصب متوقف شد.");
-
-        if (source.InstallMode.Equals("signed-inf", StringComparison.OrdinalIgnoreCase))
-        {
-            string driverDir = Path.GetDirectoryName(installTarget) ?? extractRoot ?? cacheRoot;
-            string? catalog = Directory.GetFiles(driverDir, "*.cat", SearchOption.TopDirectoryOnly).FirstOrDefault()
-                              ?? Directory.GetFiles(extractRoot ?? driverDir, "*.cat", SearchOption.AllDirectories).FirstOrDefault();
-            if (catalog is null) throw new InvalidOperationException("CAT امضاشده بسته درایور پیدا نشد.");
-            await VerifyAuthenticodeAsync(catalog, source.ExpectedSignerContains, token);
-
-            using var pnputil = StartElevated("pnputil.exe", new[] { "/add-driver", installTarget, "/install" }, hidden: true);
-            await pnputil.WaitForExitAsync(token);
-            if (pnputil.ExitCode != 0)
-                throw new InvalidOperationException($"Windows نصب INF رسمی را با کد {pnputil.ExitCode} متوقف کرد.");
-        }
-        else
-        {
-            await VerifyAuthenticodeAsync(installTarget, source.ExpectedSignerContains, token);
-            using var installer = StartElevated(installTarget, Array.Empty<string>(), hidden: false);
-            await installer.WaitForExitAsync(token);
-            if (installer.ExitCode != 0)
-                throw new InvalidOperationException($"نصب‌کننده رسمی با کد {installer.ExitCode} بسته شد.");
-        }
-
-        await ScanDevicesAsync(token);
     }
 
     public void OpenOfficial(UsbPhone phone)
@@ -338,13 +260,12 @@ function P([string]$id,[string]$key) {
 
         foreach (var row in rows.EnumerateArray())
         {
-            string vendor = row.TryGetProperty("vendor", out var v) ? v.GetString() ?? "" : "";
-            string url = row.TryGetProperty("officialUrl", out var u) ? u.GetString() ?? "" : "";
+            string vendor = Text(row, "vendor");
+            string url = Text(row, "officialUrl");
             if (!string.IsNullOrWhiteSpace(vendor) && !string.IsNullOrWhiteSpace(url)) _urls[vendor] = url;
 
             if (string.IsNullOrWhiteSpace(vendor) || !row.TryGetProperty("download", out var d) || d.ValueKind != JsonValueKind.Object) continue;
-            string mode = Text(d, "mode");
-            if (!mode.Equals("end-user-direct", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!Text(d, "mode").Equals("end-user-direct", StringComparison.OrdinalIgnoreCase)) continue;
 
             string downloadUrl = Text(d, "url");
             string fileName = Text(d, "fileName");
@@ -356,11 +277,10 @@ function P([string]$id,[string]$key) {
             string signer = Text(d, "expectedSignerContains");
             string? relative = d.TryGetProperty("installerRelativePath", out var rel) && rel.ValueKind == JsonValueKind.String ? rel.GetString() : null;
             bool cache = !d.TryGetProperty("cacheAfterDownload", out var cacheValue) || cacheValue.ValueKind == JsonValueKind.True;
-
-            if (string.IsNullOrWhiteSpace(installMode)) installMode = "exe";
             if (new[] { downloadUrl, fileName, archiveKind, installMode, version, sha256, installerHash, signer }.Any(string.IsNullOrWhiteSpace)) continue;
-            _downloads[vendor] = new OemDownload(vendor, version, downloadUrl, fileName, archiveKind, installMode, sha256.ToLowerInvariant(), relative,
-                installerHash.ToLowerInvariant(), signer, cache);
+
+            _downloads[vendor] = new OemDownload(vendor, version, downloadUrl, fileName, archiveKind, installMode,
+                sha256.ToLowerInvariant(), relative, installerHash.ToLowerInvariant(), signer, cache);
         }
     }
 
@@ -379,14 +299,9 @@ function P([string]$id,[string]$key) {
                 string packageVendor = Text(row, "packageVendor");
                 if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(vendor) || string.IsNullOrWhiteSpace(packageVendor)) continue;
                 _rules.Add(new DriverAutoRule(
-                    id,
-                    vendor,
-                    packageVendor,
-                    Strings(row, "vendorIds"),
-                    Strings(row, "productIds"),
-                    Strings(row, "nameContains"),
-                    Bool(row, "allowVendorOnlyWhenDriverMissing"),
-                    Bool(row, "autoInstall")));
+                    id, vendor, packageVendor,
+                    Strings(row, "vendorIds"), Strings(row, "productIds"), Strings(row, "nameContains"),
+                    Bool(row, "allowVendorOnlyWhenDriverMissing"), Bool(row, "autoInstall")));
             }
         }
         catch { }
@@ -419,29 +334,7 @@ function P([string]$id,[string]$key) {
         return null;
     }
 
-    private static async Task VerifyAuthenticodeAsync(string path, string expectedSigner, CancellationToken token)
-    {
-        string escaped = path.Replace("'", "''");
-        string script = "$s=Get-AuthenticodeSignature -LiteralPath '" + escaped + "'; " +
-                        "$subject=''; if($null -ne $s.SignerCertificate){$subject=[string]$s.SignerCertificate.Subject}; " +
-                        "[Console]::Write(([string]$s.Status)+'|'+$subject)";
-        string result = await RunPowerShellAsync(script, token);
-        int split = result.IndexOf('|');
-        string status = split >= 0 ? result[..split].Trim() : result.Trim();
-        string signer = split >= 0 ? result[(split + 1)..].Trim() : string.Empty;
-        if (!status.Equals("Valid", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"امضای دیجیتال بسته رسمی معتبر نیست ({status}).");
-        if (!signer.Contains(expectedSigner, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("امضاکننده بسته با سازنده تأییدشده Driver Bank مطابقت ندارد؛ نصب متوقف شد.");
-    }
-
-    private static async Task ScanDevicesAsync(CancellationToken token)
-    {
-        using var scan = StartElevated("pnputil.exe", new[] { "/scan-devices" }, hidden: true);
-        await scan.WaitForExitAsync(token);
-    }
-
-    private static Process StartElevated(string fileName, IEnumerable<string> args, bool hidden)
+    private static Process StartElevated(string fileName, IEnumerable<string> args)
     {
         string resolved = fileName.Equals("pnputil.exe", StringComparison.OrdinalIgnoreCase)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "pnputil.exe")
@@ -451,32 +344,10 @@ function P([string]$id,[string]$key) {
             FileName = resolved,
             UseShellExecute = true,
             Verb = "runas",
-            WindowStyle = hidden ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal
+            WindowStyle = ProcessWindowStyle.Hidden
         };
         foreach (string arg in args) psi.ArgumentList.Add(arg);
-        return Process.Start(psi) ?? throw new InvalidOperationException("اجرای نصب‌کننده درایور ممکن نشد.");
-    }
-
-    private static bool HashMatches(string path, string expected)
-    {
-        if (string.IsNullOrWhiteSpace(expected) || !File.Exists(path)) return false;
-        using var input = File.OpenRead(path);
-        using var sha = SHA256.Create();
-        string actual = Convert.ToHexString(sha.ComputeHash(input)).ToLowerInvariant();
-        return actual.Equals(expected.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static void TryDelete(string path)
-    {
-        try { if (File.Exists(path)) File.Delete(path); } catch { }
-    }
-
-    private static HttpClient CreateHttpClient()
-    {
-        var handler = new HttpClientHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 10 };
-        var client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(5) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("MobileConnector/4.8.3 DriverBank/1.5.0");
-        return client;
+        return Process.Start(psi) ?? throw new InvalidOperationException("اجرای نصب درایور ممکن نشد.");
     }
 
     private static async Task<string> RunPowerShellAsync(string script, CancellationToken token)
@@ -587,9 +458,9 @@ internal static class DriverBankBootstrap
         {
             _busy = true;
             var phones = await _bank.ScanAsync();
-
             var automatic = phones.FirstOrDefault(x =>
                 x.Health == DriverHealth.NeedsDriver && x.AutoInstall && x.DirectDownload is not null && !AutoAttempted.Contains(x.InstanceId));
+
             if (automatic is not null)
             {
                 AutoAttempted.Add(automatic.InstanceId);
@@ -597,13 +468,8 @@ internal static class DriverBankBootstrap
                 {
                     await _bank.InstallOfficialDownloadAsync(automatic);
                     MessageBox.Show(form,
-                        $"درایور رسمی {automatic.Vendor ?? automatic.DirectDownload!.Vendor} به‌صورت خودکار دریافت، بررسی و نصب شد.\n\n{automatic.DisplayName}\n{automatic.UsbId}",
+                        $"درایور رسمی {automatic.DirectDownload!.Vendor} در پس‌زمینه دانلود، بررسی و نصب شد.\n\n{automatic.DisplayName}\n{automatic.UsbId}\n\nهیچ UAC دوم یا پنجره نصب سازنده باز نشد.",
                         $"Driver Bank v{_bank.Version}", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-                {
-                    MessageBox.Show(form, "نصب خودکار درایور از پنجره UAC لغو شد. هر زمان خواستی از «درایور USB» دوباره اجراش کن.",
-                        "Driver Manager", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 catch (Exception ex)
                 {
@@ -670,24 +536,18 @@ internal static class DriverBankBootstrap
                 if (MessageBox.Show(form,
                         $"برای {vendor} یک درایور آفلاین امضاشده و دارای مجوز توزیع پیدا شد. فقط همین بسته نصب شود؟\n\n{phone.DisplayName}\n{phone.UsbId}",
                         $"Driver Bank v{_bank.Version}", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-
                 await _bank.InstallOfflineAsync(phone);
-                MessageBox.Show(form, "درایور نصب شد و USB دوباره اسکن شد. کابل را یک بار جدا و وصل کن و اتصال USB را دوباره بزن.",
-                    "Driver Manager", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(form, "درایور آفلاین نصب شد.", "Driver Manager", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             if (phone.Health == DriverHealth.NeedsDriver && phone.DirectDownload is not null)
             {
                 var source = phone.DirectDownload;
-                string modeText = source.InstallMode.Equals("signed-inf", StringComparison.OrdinalIgnoreCase)
-                    ? "بعد از بررسی CAT امضاشده، INF مناسب مستقیماً با Windows PnP نصب می‌شود."
-                    : "بعد از بررسی امضای دیجیتال، نصب‌کننده رسمی اجرا می‌شود.";
                 string message =
-                    $"برای {vendor} بسته رسمی تأییدشده پیدا شد.\n\n" +
-                    $"نسخه: {source.Version}\n{phone.DisplayName}\n{phone.UsbId}\n\n" +
-                    "فایل داخل Setup نیست؛ مستقیماً از منبع رسمی سازنده دانلود می‌شود و SHA-256 آن بررسی می‌شود. " + modeText +
-                    " فایل تأییدشده برای دفعات بعد در کش محلی می‌ماند.\n\nدانلود و نصب انجام شود؟";
+                    $"برای {vendor} بسته رسمی تأییدشده پیدا شد.\n\nنسخه: {source.Version}\n{phone.DisplayName}\n{phone.UsbId}\n\n" +
+                    "Driver Broker فایل را مستقیماً از منبع رسمی دریافت می‌کند، SHA-256 و امضای دیجیتال/CAT را بررسی می‌کند و نصب را با سرویس SYSTEM انجام می‌دهد. " +
+                    "در زمان نصب هیچ UAC دوم و هیچ Wizard یا پنجره Installer سازنده نمایش داده نمی‌شود.\n\nدانلود و نصب انجام شود؟";
 
                 if (MessageBox.Show(form, message, $"Driver Bank v{_bank.Version}",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question,
@@ -695,7 +555,7 @@ internal static class DriverBankBootstrap
 
                 await _bank.InstallOfficialDownloadAsync(phone);
                 MessageBox.Show(form,
-                    "بسته رسمی با موفقیت بررسی و نصب/اجرا شد. USB دوباره اسکن شد؛ اگر سازنده درخواست جدا/وصل کردن کابل داد، همان کار را انجام بده و بعد دوباره اتصال USB را بزن.",
+                    "درایور رسمی در پس‌زمینه نصب شد و Windows Driver Store/USB دوباره اسکن شد.",
                     "Driver Manager", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -713,12 +573,6 @@ internal static class DriverBankBootstrap
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
             MessageBox.Show(form, "عملیات نصب درایور لغو شد.", "Driver Manager", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (HttpRequestException ex)
-        {
-            MessageBox.Show(form,
-                "دانلود از منبع رسمی انجام نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.\n\n" + ex.Message,
-                "Driver Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (Exception ex)
         {

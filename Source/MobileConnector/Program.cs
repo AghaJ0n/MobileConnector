@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace MRR.MobileConnector;
@@ -6,8 +7,26 @@ namespace MRR.MobileConnector;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Any(x => x.Equals("--driver-broker-service", StringComparison.OrdinalIgnoreCase)))
+        {
+            DriverBrokerService.Run();
+            return;
+        }
+
+        if (args.Any(x => x.Equals("--install-driver-broker", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = DriverBrokerService.InstallOrUpdate();
+            return;
+        }
+
+        if (args.Any(x => x.Equals("--uninstall-driver-broker", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = DriverBrokerService.Uninstall();
+            return;
+        }
+
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
     }

@@ -1,7 +1,7 @@
 {
-  "schemaVersion": 1,
-  "bankVersion": "1.5.0",
-  "purpose": "High-confidence rules for automatic OEM driver acquisition. A rule can only select a separately verified package from oem-sources.json.",
+  "schemaVersion": 2,
+  "bankVersion": "1.6.0",
+  "purpose": "High-confidence rules for background OEM driver repair through MobileConnector Driver Broker. A rule can select only a pinned package from oem-sources.json.",
   "rules": [
     {
       "id": "google-pixel-nexus",

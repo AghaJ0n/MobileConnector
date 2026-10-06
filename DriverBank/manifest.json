@@ -1,50 +1,44 @@
 {
   "schemaVersion": 3,
-  "bankVersion": "1.5.0",
+  "bankVersion": "1.6.0",
   "generatedFor": "MobileConnector",
   "platform": "windows-x64",
   "vendorMap": "vendor-map.json",
-  "deviceRules": "device-rules.json",
   "matching": {
     "hardwareIdPattern": "USB\\VID_{VID}&PID_{PID}",
     "vendorIdCase": "upper",
     "fallbackOrder": [
       "exact-hardware-id",
-      "device-auto-rule",
       "vendor-id",
       "windows-driver-store",
       "verified-bundled-oem",
-      "verified-user-cached-oem",
-      "verified-direct-oem-download",
+      "verified-broker-download",
       "official-oem-support",
       "windows-update",
       "manual-oem-package"
     ]
   },
+  "driverBroker": {
+    "serviceName": "MobileConnectorDriverBroker",
+    "installAtSetup": true,
+    "runtimeElevationPrompts": false,
+    "acceptedAutoVendors": ["Google", "Samsung", "Xiaomi"],
+    "security": "The unprivileged app can only request a predefined repair control. The SYSTEM broker never accepts arbitrary URLs, commands or file paths."
+  },
   "coveragePlan": [
     {
       "tier": 1,
       "label": "current-mainstream",
-      "vendors": [
-        "Samsung","Xiaomi / Redmi / POCO","Google Pixel","Motorola","Huawei / Honor",
-        "OPPO / realme","OnePlus","vivo / iQOO","Sony Xperia","ASUS","Lenovo",
-        "HMD / Nokia","ZTE / nubia","HTC","LG","Meizu"
-      ]
+      "vendors": ["Samsung","Xiaomi / Redmi / POCO","Google Pixel","Motorola","Huawei / Honor","OPPO / realme","OnePlus","vivo / iQOO","Sony Xperia","ASUS","Lenovo","HMD / Nokia","ZTE / nubia","HTC","LG","Meizu"]
     },
     {
       "tier": 2,
       "label": "legacy-and-long-tail",
-      "vendors": [
-        "Acer","TCL / Alcatel","Kyocera","Sharp","Hisense","Haier","Coolpad","Gionee",
-        "Micromax","Amazon / Fire","NVIDIA","Archos","Fujitsu","Dell","Foxconn","Garmin-ASUS",
-        "Intel Android","K-Touch","KT Tech","NEC","Pantech","Pegatron","Philips","Panasonic / PMC",
-        "Positivo","Quanta","Toshiba","Vizio","Wacom","YotaDevices","Nook","Kobo","Gigabyte",
-        "Gigaset","Honeywell","MSI"
-      ]
+      "source": "vendor-map.json"
     },
     {
       "tier": 3,
-      "label": "chipset-fallback",
+      "label": "chipset-fallback-never-auto-install",
       "vendors": ["Qualcomm","MediaTek","Unisoc / Spreadtrum","Rockchip","Allwinner","Amlogic"]
     }
   ],
@@ -55,11 +49,10 @@
       "usbVendorIds": ["18D1"],
       "sourceType": "official-oem",
       "sourceUrl": "https://developer.android.com/studio/run/win-usb",
-      "installKind": "signed-inf-from-official-zip",
+      "installKind": "signed-inf-via-broker",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "runtimePolicy": "direct-oem-download-verify-cache-auto-for-matching-device",
-      "notes": "Pixel/Nexus driver is downloaded directly from Google, the pinned ZIP and INF are verified, the signed catalog is validated, then the matching INF is installed with pnputil."
+      "runtimePolicy": "broker-direct-download-verify-silent"
     },
     {
       "id": "samsung-usb",
@@ -67,11 +60,10 @@
       "usbVendorIds": ["04E8"],
       "sourceType": "official-oem",
       "sourceUrl": "https://developer.samsung.com/android-usb-driver",
-      "installKind": "exe",
+      "installKind": "silent-exe-via-broker",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "runtimePolicy": "direct-oem-download-verify-cache-auto-for-matching-device",
-      "notes": "Samsung v1.9.5.0 is downloaded directly from Samsung, SHA-256 pinned, Authenticode verified, cached locally, and launched automatically when a matching Galaxy-family USB device needs the driver."
+      "runtimePolicy": "broker-direct-download-verify-silent"
     },
     {
       "id": "xiaomi-usb",
@@ -79,121 +71,10 @@
       "usbVendorIds": ["2717"],
       "sourceType": "official-oem",
       "sourceUrl": "https://www.miui.com/unlock/download.html",
-      "installKind": "exe-from-official-zip",
+      "installKind": "signed-inf-via-broker",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "runtimePolicy": "direct-oem-download-verify-cache-auto-for-matching-device",
-      "notes": "Official Mi Unlock 7.6.727.43 contains signed MiUsbDriver.exe. Archive and installer hashes are pinned before automatic launch for matching Xiaomi/Redmi/POCO devices."
-    },
-    {
-      "id": "motorola-usb",
-      "vendor": "Motorola",
-      "usbVendorIds": ["22B8"],
-      "sourceType": "official-oem",
-      "sourceUrl": "https://en-emea.support.motorola.com/app/usb-drivers",
-      "installKind": "exe",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "huawei-honor-usb",
-      "vendor": "Huawei / Honor",
-      "usbVendorIds": ["12D1","22DA"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://consumer.huawei.com/en/support/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "oppo-realme-usb",
-      "vendor": "OPPO / realme",
-      "usbVendorIds": ["22D9"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://support.oppo.com/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "oneplus-usb",
-      "vendor": "OnePlus",
-      "usbVendorIds": ["2A70"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://service.oneplus.com/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "vivo-iqoo-usb",
-      "vendor": "vivo / iQOO",
-      "usbVendorIds": ["2D95"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://www.vivo.com/en/support/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "sony-usb",
-      "vendor": "Sony",
-      "usbVendorIds": ["054C","0FCE"],
-      "sourceType": "official-oem",
-      "sourceUrl": "https://developer.sony.com/develop/drivers/",
-      "installKind": "inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "asus-usb",
-      "vendor": "ASUS",
-      "usbVendorIds": ["0B05"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://www.asus.com/support/Download-Center/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "lenovo-usb",
-      "vendor": "Lenovo",
-      "usbVendorIds": ["17EF","2006"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://support.lenovo.com/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "zte-usb",
-      "vendor": "ZTE / nubia",
-      "usbVendorIds": ["19D2"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://support.ztedevices.com/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "htc-usb",
-      "vendor": "HTC",
-      "usbVendorIds": ["0BB4"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://www.htc.com/support/",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
-    },
-    {
-      "id": "lg-usb",
-      "vendor": "LG",
-      "usbVendorIds": ["1004"],
-      "sourceType": "official-oem-support",
-      "sourceUrl": "https://www.lg.com/us/support/software-firmware",
-      "installKind": "exe-or-inf",
-      "bundlePolicy": "official-source-only",
-      "offlinePackage": null
+      "runtimePolicy": "broker-direct-download-verify-silent"
     },
     {
       "id": "qualcomm-usb",
@@ -201,7 +82,7 @@
       "usbVendorIds": ["05C6"],
       "sourceType": "chipset-fallback",
       "sourceUrl": null,
-      "installKind": "inf",
+      "installKind": "none",
       "bundlePolicy": "never-auto-install-generic-chipset",
       "offlinePackage": null
     },
@@ -211,7 +92,7 @@
       "usbVendorIds": ["0E8D"],
       "sourceType": "chipset-fallback",
       "sourceUrl": null,
-      "installKind": "inf",
+      "installKind": "none",
       "bundlePolicy": "never-auto-install-generic-chipset",
       "offlinePackage": null
     },
@@ -221,7 +102,7 @@
       "usbVendorIds": [],
       "sourceType": "open-source-universal-reference",
       "sourceUrl": "https://github.com/koush/UniversalAdbDriver",
-      "installKind": "inf",
+      "installKind": "none",
       "bundlePolicy": "not-bundled-unsigned",
       "offlinePackage": null,
       "buildSource": {
@@ -229,8 +110,7 @@
         "commit": "dd8acf4c1e62cc982d3fabaa380abf413640d4f1",
         "subdirectory": "usb_driver",
         "license": "Apache-2.0"
-      },
-      "notes": "Reference hardware IDs only. Its old CAT files are not shipped or installed."
+      }
     }
   ]
 }
