@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "bankVersion": "1.0.0",
+  "generatedFor": "MobileConnector",
+  "platform": "windows-x64",
+  "matching": {
+    "hardwareIdPattern": "USB\\VID_{VID}&PID_{PID}",
+    "vendorIdCase": "upper",
+    "fallbackOrder": [
+      "exact-hardware-id",
+      "vendor-id",
+      "windows-driver-store",
+      "windows-update",
+      "manual-oem-package"
+    ]
+  },
+  "packages": [
+    {
+      "id": "google-usb",
+      "vendor": "Google",
+      "usbVendorIds": ["18D1"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://developer.android.com/studio/run/win-usb",
+      "installKind": "inf",
+      "bundlePolicy": "not-bundled-license-restriction",
+      "offlinePackage": null,
+      "notes": "Official Google USB Driver. Keep as source metadata only unless redistribution rights are separately obtained."
+    },
+    {
+      "id": "samsung-usb",
+      "vendor": "Samsung",
+      "usbVendorIds": ["04E8"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://developer.samsung.com/android-usb-driver",
+      "installKind": "exe-or-inf",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null,
+      "notes": "Samsung Android USB Driver for Windows. Package bundling requires license review."
+    },
+    {
+      "id": "motorola-usb",
+      "vendor": "Motorola",
+      "usbVendorIds": ["22B8"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://en-emea.support.motorola.com/app/usb-drivers",
+      "installKind": "exe",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null,
+      "notes": "Motorola Device Manager / USB driver package."
+    },
+    {
+      "id": "huawei-usb",
+      "vendor": "Huawei",
+      "usbVendorIds": ["12D1"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://consumer.huawei.com/en/support/",
+      "installKind": "exe-or-inf",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null
+    },
+    {
+      "id": "xiaomi-usb",
+      "vendor": "Xiaomi",
+      "usbVendorIds": ["2717"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://web.vip.miui.com/page/info/mio/mio/detail?postId=18464849&app_version=dev.20051",
+      "installKind": "exe-or-inf",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null
+    },
+    {
+      "id": "oppo-usb",
+      "vendor": "OPPO",
+      "usbVendorIds": ["22D9"],
+      "sourceType": "vendor-id-known-oem-package-pending",
+      "sourceUrl": null,
+      "installKind": "exe-or-inf",
+      "bundlePolicy": "source-and-license-pending",
+      "offlinePackage": null
+    },
+    {
+      "id": "sony-usb",
+      "vendor": "Sony",
+      "usbVendorIds": ["054C", "0FCE"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://developer.sony.com/develop/drivers/",
+      "installKind": "inf",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null
+    },
+    {
+      "id": "lg-usb",
+      "vendor": "LG",
+      "usbVendorIds": ["1004"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://www.lg.com/us/support/software-firmware",
+      "installKind": "exe-or-inf",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null
+    },
+    {
+      "id": "zte-usb",
+      "vendor": "ZTE",
+      "usbVendorIds": ["19D2"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://support.ztedevices.com/",
+      "installKind": "exe-or-inf",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null
+    },
+    {
+      "id": "htc-usb",
+      "vendor": "HTC",
+      "usbVendorIds": ["0BB4"],
+      "sourceType": "official-oem",
+      "sourceUrl": "https://www.htc.com/support/",
+      "installKind": "exe-or-inf",
+      "bundlePolicy": "review-required",
+      "offlinePackage": null
+    },
+    {
+      "id": "qualcomm-usb",
+      "vendor": "Qualcomm",
+      "usbVendorIds": ["05C6"],
+      "sourceType": "chipset-fallback",
+      "sourceUrl": null,
+      "installKind": "inf",
+      "bundlePolicy": "source-and-license-pending",
+      "offlinePackage": null,
+      "notes": "Fallback chipset VID only. Do not select ahead of a matching OEM driver."
+    },
+    {
+      "id": "mediatek-usb",
+      "vendor": "MediaTek",
+      "usbVendorIds": ["0E8D"],
+      "sourceType": "chipset-fallback",
+      "sourceUrl": null,
+      "installKind": "inf",
+      "bundlePolicy": "source-and-license-pending",
+      "offlinePackage": null,
+      "notes": "Fallback chipset VID only. Do not select ahead of a matching OEM driver."
+    }
+  ]
+}
