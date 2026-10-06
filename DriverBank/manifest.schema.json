@@ -10,6 +10,26 @@
     "generatedFor": { "type": "string" },
     "platform": { "type": "string" },
     "matching": { "type": "object" },
+    "coveragePlan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tier", "vendors"],
+        "properties": {
+          "tier": { "type": "integer", "minimum": 1 },
+          "label": { "type": "string" },
+          "vendors": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "families": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "packages": {
       "type": "array",
       "items": {
