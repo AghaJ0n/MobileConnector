@@ -5,6 +5,7 @@ on:
     branches: [ stable-driver-setup ]
     paths:
       - 'installer/**'
+      - 'DriverBank/**'
       - '.github/workflows/installer.yml'
       - 'Build-Once.ps1'
       - 'Build-Release.ps1'
@@ -17,7 +18,7 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer with Android USB driver support
+    name: Windows installer with integrated Driver Bank
     runs-on: windows-latest
 
     steps:
@@ -33,18 +34,34 @@ jobs:
         shell: pwsh
         run: .\Build-Release.ps1
 
-      - name: Download official Google USB driver
+      - name: Prepare Driver Bank v1.2.0
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = Join-Path $env:RUNNER_TEMP 'google-usb-driver.zip'
-          $dest = 'installer\Drivers\Google'
-          New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/latest_usb_driver_windows.zip' -OutFile $zip
-          Write-Host "Google USB driver SHA-256: $((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant())"
-          Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
-          $inf = Join-Path $dest 'usb_driver\android_winusb.inf'
-          if (-not (Test-Path $inf -PathType Leaf)) { throw "Google USB driver INF not found: $inf" }
+          $bankDest = 'Release\MobileConnector-v4.8.3-win-x64-portable\DriverBank'
+          New-Item -ItemType Directory -Force -Path $bankDest | Out-Null
+
+          .\DriverBank\Build-DetectionCatalog.ps1 -OutputPath (Join-Path $bankDest 'detection-catalog.json')
+          Copy-Item 'DriverBank\manifest.json' (Join-Path $bankDest 'manifest.json') -Force
+          Copy-Item 'DriverBank\oem-sources.json' (Join-Path $bankDest 'oem-sources.json') -Force
+          Copy-Item 'DriverBank\README.md' (Join-Path $bankDest 'README.md') -Force
+
+          if (Test-Path 'DriverBank\packages' -PathType Container) {
+            Copy-Item 'DriverBank\packages' (Join-Path $bankDest 'packages') -Recurse -Force
+          }
+
+          @'
+          MobileConnector Driver Bank v1.2.0
+
+          The setup does not preinstall a collection of Android drivers.
+          MobileConnector detects the connected USB phone first and only installs a matching offline package if that package is signed and redistribution-approved.
+          Restricted OEM packages remain metadata-only and MobileConnector directs the user to the official vendor source.
+          '@ | Set-Content (Join-Path $bankDest 'BANK-NOTICE.txt') -Encoding UTF8
+
+          $catalog = Get-Content (Join-Path $bankDest 'detection-catalog.json') -Raw | ConvertFrom-Json -Depth 20
+          if ($catalog.bankVersion -ne '1.2.0') { throw "Unexpected bank version: $($catalog.bankVersion)" }
+          if ([int]$catalog.exactMatchCount -lt 100) { throw "Detection catalog is unexpectedly small: $($catalog.exactMatchCount)" }
+          Write-Host "Driver Bank ready: version=$($catalog.bankVersion), exact IDs=$($catalog.exactMatchCount)"
 
       - name: Install Inno Setup
         shell: pwsh
@@ -62,7 +79,6 @@ jobs:
             $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
             if ($cmd) { $iscc = $cmd.Source }
           }
-
           if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup.' }
 
           & $iscc 'installer\MobileConnector.iss'
@@ -80,7 +96,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-Setup-v4.8.3-USB-Driver
+          name: MobileConnector-Setup-v4.8.3-DriverBank-v1.2.0
           path: |
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe.sha256.txt
