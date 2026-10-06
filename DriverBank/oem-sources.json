@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "checkedAtUtc": "2026-10-06T00:00:00Z",
+  "policy": "Only packages with verified Windows signatures and explicit redistribution permission may be embedded. Restricted or unclear OEM packages stay as source metadata and may be downloaded by the end user from the official vendor instead.",
+  "sources": [
+    {
+      "vendor": "Samsung",
+      "packageId": "samsung-usb",
+      "officialUrl": "https://developer.samsung.com/android-usb-driver",
+      "latestKnownVersion": "1.9.5.0",
+      "latestKnownDate": "2026-05-06",
+      "redistributionStatus": "restricted",
+      "bankAction": "metadata-only",
+      "notes": "Samsung Developer EULA does not grant general third-party redistribution rights."
+    },
+    {
+      "vendor": "Google",
+      "packageId": "google-usb",
+      "officialUrl": "https://developer.android.com/studio/run/win-usb",
+      "latestKnownVersion": null,
+      "latestKnownDate": null,
+      "redistributionStatus": "restricted",
+      "bankAction": "metadata-only",
+      "notes": "Android SDK terms restrict redistribution except where a separate third-party/open-source license applies."
+    },
+    {
+      "vendor": "Motorola",
+      "packageId": "motorola-usb",
+      "officialUrl": "https://en-emea.support.motorola.com/app/usb-drivers",
+      "latestKnownVersion": null,
+      "latestKnownDate": null,
+      "redistributionStatus": "review-required",
+      "bankAction": "metadata-only",
+      "notes": "Official Windows downloads are available; redistribution permission has not been established."
+    },
+    {
+      "vendor": "Xiaomi",
+      "packageId": "xiaomi-usb",
+      "officialUrl": "https://www.mi.com/global/support/",
+      "latestKnownVersion": null,
+      "latestKnownDate": null,
+      "redistributionStatus": "review-required",
+      "bankAction": "metadata-only",
+      "notes": "Keep package metadata only until a current official signed package and redistribution terms are verified."
+    },
+    {
+      "vendor": "Huawei",
+      "packageId": "huawei-usb",
+      "officialUrl": "https://consumer.huawei.com/en/support/",
+      "latestKnownVersion": null,
+      "latestKnownDate": null,
+      "redistributionStatus": "review-required",
+      "bankAction": "metadata-only",
+      "notes": "Keep package metadata only until a current official signed package and redistribution terms are verified."
+    },
+    {
+      "vendor": "OPPO",
+      "packageId": "oppo-usb",
+      "officialUrl": "https://support.oppo.com/",
+      "latestKnownVersion": null,
+      "latestKnownDate": null,
+      "redistributionStatus": "source-and-license-pending",
+      "bankAction": "metadata-only",
+      "notes": "No redistribution-approved offline package has been accepted yet."
+    }
+  ]
+}
