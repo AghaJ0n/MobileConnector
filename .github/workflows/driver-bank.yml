@@ -13,21 +13,25 @@ permissions:
 
 jobs:
   build-driver-bank:
-    name: Build offline Android driver bank
+    name: Build validated Android driver bank
     runs-on: windows-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build and validate driver bank
+      - name: Validate manifest and signed packages
+        shell: pwsh
+        run: .\DriverBank\Validate-Bank.ps1
+
+      - name: Build driver bank archive
         shell: pwsh
         run: .\DriverBank\Build-OfflineBank.ps1
 
       - name: Verify output
         shell: pwsh
         run: |
-          $zip = 'MobileConnector-DriverBank-v1.1.0.zip'
+          $zip = 'MobileConnector-DriverBank-v1.1.1.zip'
           $sha = "$zip.sha256.txt"
           if (-not (Test-Path $zip -PathType Leaf)) { throw "Missing $zip" }
           if (-not (Test-Path $sha -PathType Leaf)) { throw "Missing $sha" }
@@ -39,10 +43,10 @@ jobs:
       - name: Upload driver bank artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-DriverBank-v1.1.0
+          name: MobileConnector-DriverBank-v1.1.1
           path: |
-            MobileConnector-DriverBank-v1.1.0.zip
-            MobileConnector-DriverBank-v1.1.0.zip.sha256.txt
+            MobileConnector-DriverBank-v1.1.1.zip
+            MobileConnector-DriverBank-v1.1.1.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
