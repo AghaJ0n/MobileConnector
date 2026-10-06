@@ -18,14 +18,8 @@
         "properties": {
           "tier": { "type": "integer", "minimum": 1 },
           "label": { "type": "string" },
-          "vendors": {
-            "type": "array",
-            "items": { "type": "string", "minLength": 1 }
-          },
-          "families": {
-            "type": "array",
-            "items": { "type": "string", "minLength": 1 }
-          }
+          "vendors": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "families": { "type": "array", "items": { "type": "string", "minLength": 1 } }
         },
         "additionalProperties": false
       }
@@ -34,15 +28,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": [
-          "id",
-          "vendor",
-          "usbVendorIds",
-          "sourceType",
-          "installKind",
-          "bundlePolicy",
-          "offlinePackage"
-        ],
+        "required": ["id", "vendor", "usbVendorIds", "sourceType", "installKind", "bundlePolicy", "offlinePackage"],
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
           "vendor": { "type": "string", "minLength": 1 },
@@ -56,12 +42,7 @@
           "installKind": { "type": "string", "enum": ["inf", "exe", "exe-or-inf"] },
           "bundlePolicy": {
             "type": "string",
-            "enum": [
-              "verified-redistributable",
-              "review-required",
-              "source-and-license-pending",
-              "not-bundled-license-restriction"
-            ]
+            "enum": ["verified-redistributable", "review-required", "source-and-license-pending", "not-bundled-license-restriction"]
           },
           "offlinePackage": {
             "type": ["object", "null"],
@@ -70,13 +51,21 @@
               "relativePath": { "type": "string" },
               "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
               "publisher": { "type": "string" },
-              "architectures": {
-                "type": "array",
-                "items": { "type": "string", "enum": ["x64", "x86", "arm64"] }
-              },
+              "architectures": { "type": "array", "items": { "type": "string", "enum": ["x64", "x86", "arm64"] } },
               "installCommand": { "type": ["string", "null"] }
             },
             "required": ["version", "relativePath", "sha256", "publisher", "architectures"]
+          },
+          "buildSource": {
+            "type": "object",
+            "required": ["repository", "commit", "subdirectory", "license"],
+            "properties": {
+              "repository": { "type": "string", "format": "uri" },
+              "commit": { "type": "string", "pattern": "^[0-9a-fA-F]{40}$" },
+              "subdirectory": { "type": "string", "minLength": 1 },
+              "license": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
           },
           "notes": { "type": "string" }
         },
