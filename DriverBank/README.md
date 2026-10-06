@@ -1,12 +1,10 @@
 # MobileConnector Driver Bank
 
-This folder contains the offline Android USB/ADB driver catalog for MobileConnector.
+This folder is the Android USB/ADB driver bank for MobileConnector.
 
-## v1 goal
+## v1 coverage
 
-Cover the common phones first, then expand gradually without changing the matching engine.
-
-Tier 1:
+Tier 1 targets the common families first:
 - Samsung Galaxy S / A / M / Note / Z
 - Xiaomi / Redmi / POCO
 - Google Pixel
@@ -14,45 +12,51 @@ Tier 1:
 - Huawei P / Mate / Nova
 - OPPO Reno / Find / A
 
-Tier 2:
-- OnePlus numbered / Nord
-- realme GT / Number / C
-- vivo V / Y / X
-- Sony Xperia
-- ZTE / nubia
-- LG and HTC legacy Android devices
+Tier 2 expands to OnePlus, realme, vivo, Sony, ZTE, LG and HTC.
 
-## How matching works
+## Matching order
 
 1. Exact Windows PnP hardware ID (`VID` + `PID` + interface when available).
 2. Known OEM vendor ID.
-3. A suitable driver already present in the Windows Driver Store.
-4. A verified bundled OEM package when redistribution is permitted.
-5. The verified bundled Universal ADB fallback.
-6. Windows Update / manual OEM package as the final fallback.
+3. A suitable driver already present in Windows Driver Store.
+4. A verified signed OEM package bundled in the bank.
+5. Windows Update or the official OEM source as the final fallback.
 
 Qualcomm and MediaTek chipset VIDs are fallback-only and never override a known OEM match.
 
-## Offline fallback package
+## Security rule
 
-Driver Bank v1.1.0 builds an offline fallback from the open-source **UniversalAdbDriver** project by Koushik Dutta / ClockworkMod, pinned to commit:
+A driver binary is accepted into the offline bank only when all of these are true:
+- its INF references one or more catalog files;
+- every referenced CAT has a `Valid` Windows Authenticode signature;
+- its exact file SHA-256 inventory is recorded;
+- USB hardware IDs are parsed from the actual INF files;
+- redistribution approval/evidence has been reviewed explicitly.
 
-`dd8acf4c1e62cc982d3fabaa380abf413640d4f1`
+`Import-SignedDriverPackage.ps1` enforces these checks when a new OEM package is added. `Validate-Bank.ps1` repeats the signature and hash checks for every bundled package before a bank archive is produced.
 
-The project is licensed under Apache-2.0. The bank builder copies the driver's `usb_driver` package, parses the exact supported hardware IDs from `android_winusb.inf`, validates the Windows catalog signatures, generates per-file SHA-256 hashes, and creates a lock file. If the catalog signature check fails, the bank build fails instead of shipping the driver.
+## Universal ADB evaluation
 
-Run on Windows:
+The open-source ClockworkMod/Koush UniversalAdbDriver was evaluated as a possible offline fallback. Its license is Apache-2.0, but both its source package and the published v1.0.0 MSI expose CAT files that Windows Server 2025 reports as `NotSigned`. For that reason it is **not shipped** by MobileConnector. Its manifest entry remains only as reference metadata.
 
-`./DriverBank/Build-OfflineBank.ps1`
-
-Output:
-
-`MobileConnector-DriverBank-v1.1.0.zip`
-
-The generated bank contains `bank.lock.json`, `hardware-ids.json`, signature metadata, SHA-256 metadata, the Apache license, and the offline driver files.
+We do not disable Windows driver-signature enforcement and we do not install a custom trusted root certificate to force old drivers onto a machine.
 
 ## OEM packages
 
-The manifest also tracks official OEM sources. An OEM binary is **not** bundled unless redistribution terms are clearly compatible with shipping it inside MobileConnector. For example, the Google SDK license restricts redistribution, and Samsung's developer EULA grants limited end-user use rather than a general redistribution right. Those entries remain metadata-only for now.
+The manifest tracks official OEM sources for the Tier 1 brands. Proprietary packages whose redistribution terms are restrictive or unclear remain catalog-only until permission is established. This avoids installing or redistributing unverified driver bundles.
 
-This keeps the first offline bank useful without silently bundling proprietary driver installers whose redistribution rights are unclear.
+## Build
+
+On Windows run:
+
+`./DriverBank/Validate-Bank.ps1`
+
+then:
+
+`./DriverBank/Build-OfflineBank.ps1`
+
+The build creates:
+
+`MobileConnector-DriverBank-v1.1.1.zip`
+
+The archive contains the catalog, validation/import tools, `bank.lock.json`, and every OEM package that has passed the signed-package importer. As more approved drivers are added, no matching-engine redesign is required.
