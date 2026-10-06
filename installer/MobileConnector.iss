@@ -28,25 +28,20 @@ VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppName} Setup
+VersionInfoDescription={#MyAppName} Setup with Driver Bank
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
-Name: "usbdriver"; Description: "Install / repair Android USB-ADB driver (recommended)"; GroupDescription: "Android USB support:"
 
 [Files]
 Source: "..\Release\MobileConnector-v{#MyAppVersion}-win-x64-portable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "DriverAssistant.ps1"; DestDir: "{app}\Tools"; Flags: ignoreversion
-Source: "Drivers\Google\usb_driver\*"; DestDir: "{app}\Tools\Drivers\Google\usb_driver"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{autoprograms}\{#MyAppName}\USB Driver Assistant"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Tools\DriverAssistant.ps1"""; WorkingDir: "{app}\Tools"; IconFilename: "{app}\{#MyAppExeName}"
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Tools\DriverAssistant.ps1"" -FromSetup"; StatusMsg: "Preparing Android USB/ADB driver support..."; Tasks: usbdriver; Flags: runhidden waituntilterminated
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
