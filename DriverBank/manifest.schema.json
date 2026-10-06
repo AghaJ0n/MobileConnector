@@ -42,7 +42,13 @@
           "installKind": { "type": "string", "enum": ["inf", "exe", "exe-or-inf"] },
           "bundlePolicy": {
             "type": "string",
-            "enum": ["verified-redistributable", "review-required", "source-and-license-pending", "not-bundled-license-restriction"]
+            "enum": [
+              "verified-redistributable",
+              "review-required",
+              "source-and-license-pending",
+              "not-bundled-license-restriction",
+              "not-bundled-unsigned"
+            ]
           },
           "offlinePackage": {
             "type": ["object", "null"],
