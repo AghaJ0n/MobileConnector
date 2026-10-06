@@ -1,0 +1,48 @@
+name: Driver Bank
+
+on:
+  push:
+    branches: [ driver-bank-v1 ]
+    paths:
+      - 'DriverBank/**'
+      - '.github/workflows/driver-bank.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-driver-bank:
+    name: Build offline Android driver bank
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and validate driver bank
+        shell: pwsh
+        run: .\DriverBank\Build-OfflineBank.ps1
+
+      - name: Verify output
+        shell: pwsh
+        run: |
+          $zip = 'MobileConnector-DriverBank-v1.1.0.zip'
+          $sha = "$zip.sha256.txt"
+          if (-not (Test-Path $zip -PathType Leaf)) { throw "Missing $zip" }
+          if (-not (Test-Path $sha -PathType Leaf)) { throw "Missing $sha" }
+          $expected = (Get-Content $sha -Raw).Trim().ToLowerInvariant()
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Driver bank hash mismatch: $actual != $expected" }
+          Write-Host "Driver bank SHA-256: $actual"
+
+      - name: Upload driver bank artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileConnector-DriverBank-v1.1.0
+          path: |
+            MobileConnector-DriverBank-v1.1.0.zip
+            MobileConnector-DriverBank-v1.1.0.zip.sha256.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
