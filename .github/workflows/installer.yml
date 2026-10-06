@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer with Driver Bank v1.6.0
+    name: Windows installer - Smart UX + Driver Bank v1.6.0
     runs-on: windows-latest
 
     steps:
@@ -131,7 +131,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-Setup-v4.8.3-DriverBank-v1.6.0-NoRuntimeUAC
+          name: MobileConnector-Setup-v4.8.3-SmartUX-DriverBank-v1.6.0
           path: |
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe.sha256.txt
