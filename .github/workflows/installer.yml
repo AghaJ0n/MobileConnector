@@ -2,7 +2,7 @@ name: Installer
 
 on:
   push:
-    branches: [ main ]
+    branches: [ stable-driver-setup ]
     paths:
       - 'installer/**'
       - '.github/workflows/installer.yml'
@@ -17,11 +17,11 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer
+    name: Windows installer with Android USB driver support
     runs-on: windows-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout stable source
         uses: actions/checkout@v4
 
       - name: Setup .NET 8
@@ -32,6 +32,19 @@ jobs:
       - name: Build self-contained app
         shell: pwsh
         run: .\Build-Release.ps1
+
+      - name: Download official Google USB driver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'google-usb-driver.zip'
+          $dest = 'installer\Drivers\Google'
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/latest_usb_driver_windows.zip' -OutFile $zip
+          Write-Host "Google USB driver SHA-256: $((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant())"
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+          $inf = Join-Path $dest 'usb_driver\android_winusb.inf'
+          if (-not (Test-Path $inf -PathType Leaf)) { throw "Google USB driver INF not found: $inf" }
 
       - name: Install Inno Setup
         shell: pwsh
@@ -67,7 +80,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-Setup-v4.8.3
+          name: MobileConnector-Setup-v4.8.3-USB-Driver
           path: |
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe
             InstallerOutput/MobileConnector-Setup-v4.8.3.exe.sha256.txt
