@@ -6,6 +6,28 @@ This folder is the offline-driver catalog for MobileConnector.
 
 Detect the connected Android device from Windows PnP hardware IDs, choose the most specific matching OEM driver package, and install only that package when ADB is unavailable because the Windows USB driver is missing or incorrect.
 
+## v1 coverage strategy
+
+The first release intentionally targets common devices instead of trying to cover every Android model.
+
+Tier 1:
+- Samsung Galaxy S / A / M / Note / Z
+- Xiaomi / Redmi / POCO
+- Google Pixel
+- Motorola Moto G / Edge / Razr
+- Huawei P / Mate / Nova
+- OPPO Reno / Find / A
+
+Tier 2 expansion:
+- OnePlus numbered / Nord
+- realme GT / Number / C
+- vivo V / Y / X
+- Sony Xperia
+- ZTE / nubia
+- LG and HTC legacy Android devices
+
+New OEM packages and exact model mappings can be added later without changing the matching engine.
+
 ## Matching order
 
 1. Exact hardware ID match (`VID` + `PID`) when present.
