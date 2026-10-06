@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bankVersion": "1.0.0",
+  "bankVersion": "1.0.1",
   "generatedFor": "MobileConnector",
   "platform": "windows-x64",
   "matching": {
@@ -14,6 +14,35 @@
       "manual-oem-package"
     ]
   },
+  "coveragePlan": [
+    {
+      "tier": 1,
+      "label": "high-usage-first",
+      "vendors": ["Samsung", "Xiaomi", "Google", "Motorola", "Huawei", "OPPO"],
+      "families": [
+        "Samsung Galaxy S / A / M / Note / Z",
+        "Xiaomi / Redmi / POCO",
+        "Google Pixel",
+        "Motorola Moto G / Edge / Razr",
+        "Huawei P / Mate / Nova",
+        "OPPO Reno / Find / A"
+      ]
+    },
+    {
+      "tier": 2,
+      "label": "next-expansion",
+      "vendors": ["OnePlus", "realme", "vivo", "Sony", "LG", "ZTE", "HTC"],
+      "families": [
+        "OnePlus numbered / Nord",
+        "realme GT / Number / C",
+        "vivo V / Y / X",
+        "Sony Xperia",
+        "LG Android legacy",
+        "ZTE / nubia",
+        "HTC Android legacy"
+      ]
+    }
+  ],
   "packages": [
     {
       "id": "google-usb",
@@ -35,7 +64,7 @@
       "installKind": "exe-or-inf",
       "bundlePolicy": "review-required",
       "offlinePackage": null,
-      "notes": "Samsung Android USB Driver for Windows. Package bundling requires license review."
+      "notes": "Tier-1 target. Galaxy S/A/M/Note/Z families are covered by OEM matching once the verified package and INF mappings are added."
     },
     {
       "id": "motorola-usb",
@@ -46,7 +75,7 @@
       "installKind": "exe",
       "bundlePolicy": "review-required",
       "offlinePackage": null,
-      "notes": "Motorola Device Manager / USB driver package."
+      "notes": "Tier-1 target for Moto G, Edge and Razr families."
     },
     {
       "id": "huawei-usb",
@@ -56,7 +85,8 @@
       "sourceUrl": "https://consumer.huawei.com/en/support/",
       "installKind": "exe-or-inf",
       "bundlePolicy": "review-required",
-      "offlinePackage": null
+      "offlinePackage": null,
+      "notes": "Tier-1 target for P, Mate and Nova families."
     },
     {
       "id": "xiaomi-usb",
@@ -66,7 +96,8 @@
       "sourceUrl": "https://web.vip.miui.com/page/info/mio/mio/detail?postId=18464849&app_version=dev.20051",
       "installKind": "exe-or-inf",
       "bundlePolicy": "review-required",
-      "offlinePackage": null
+      "offlinePackage": null,
+      "notes": "Tier-1 target for Xiaomi, Redmi and POCO families."
     },
     {
       "id": "oppo-usb",
@@ -76,7 +107,8 @@
       "sourceUrl": null,
       "installKind": "exe-or-inf",
       "bundlePolicy": "source-and-license-pending",
-      "offlinePackage": null
+      "offlinePackage": null,
+      "notes": "Tier-1 target for Reno, Find and A families."
     },
     {
       "id": "sony-usb",
