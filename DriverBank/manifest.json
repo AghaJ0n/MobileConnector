@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bankVersion": "1.1.0",
+  "bankVersion": "1.1.1",
   "generatedFor": "MobileConnector",
   "platform": "windows-x64",
   "matching": {
@@ -11,7 +11,6 @@
       "vendor-id",
       "windows-driver-store",
       "verified-bundled-oem",
-      "verified-universal-adb",
       "windows-update",
       "manual-oem-package"
     ]
@@ -55,7 +54,7 @@
       "installKind": "inf",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Official Google USB Driver metadata only. The current Google SDK license does not permit generic redistribution of the SDK package."
+      "notes": "Official Google USB Driver metadata only; do not bundle without separate redistribution rights."
     },
     {
       "id": "samsung-usb",
@@ -66,7 +65,7 @@
       "installKind": "exe-or-inf",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Official Samsung package metadata only. Samsung's developer EULA grants personal single-computer use and backup copies, not general redistribution."
+      "notes": "Official Samsung package metadata only; do not bundle without separate redistribution rights."
     },
     {
       "id": "motorola-usb",
@@ -178,10 +177,10 @@
       "id": "universal-adb-clockworkmod",
       "vendor": "Universal",
       "usbVendorIds": ["04E8", "05C6", "054C", "0B05", "0BB4", "1004", "18D1", "19D2", "22B8", "2717"],
-      "sourceType": "open-source-universal-fallback",
+      "sourceType": "open-source-universal-reference",
       "sourceUrl": "https://github.com/koush/UniversalAdbDriver",
       "installKind": "inf",
-      "bundlePolicy": "verified-redistributable",
+      "bundlePolicy": "not-bundled-unsigned",
       "offlinePackage": null,
       "buildSource": {
         "repository": "https://github.com/koush/UniversalAdbDriver",
@@ -189,7 +188,7 @@
         "subdirectory": "usb_driver",
         "license": "Apache-2.0"
       },
-      "notes": "Bundled only as a fallback. The build parses exact supported hardware IDs from the pinned INF, validates catalog signatures, records SHA-256 hashes, and refuses to produce the bank if signature validation fails."
+      "notes": "Evaluated as a universal fallback but rejected for shipping: both the source package and published v1.0.0 MSI expose CAT files reported as NotSigned on Windows Server 2025 CI. Kept only as hardware-ID reference metadata."
     }
   ]
 }
