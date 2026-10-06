@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "bankVersion": "1.0.1",
+  "bankVersion": "1.1.0",
   "generatedFor": "MobileConnector",
   "platform": "windows-x64",
   "matching": {
@@ -10,6 +10,8 @@
       "exact-hardware-id",
       "vendor-id",
       "windows-driver-store",
+      "verified-bundled-oem",
+      "verified-universal-adb",
       "windows-update",
       "manual-oem-package"
     ]
@@ -53,7 +55,7 @@
       "installKind": "inf",
       "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Official Google USB Driver. Keep as source metadata only unless redistribution rights are separately obtained."
+      "notes": "Official Google USB Driver metadata only. The current Google SDK license does not permit generic redistribution of the SDK package."
     },
     {
       "id": "samsung-usb",
@@ -62,9 +64,9 @@
       "sourceType": "official-oem",
       "sourceUrl": "https://developer.samsung.com/android-usb-driver",
       "installKind": "exe-or-inf",
-      "bundlePolicy": "review-required",
+      "bundlePolicy": "not-bundled-license-restriction",
       "offlinePackage": null,
-      "notes": "Tier-1 target. Galaxy S/A/M/Note/Z families are covered by OEM matching once the verified package and INF mappings are added."
+      "notes": "Official Samsung package metadata only. Samsung's developer EULA grants personal single-computer use and backup copies, not general redistribution."
     },
     {
       "id": "motorola-usb",
@@ -75,7 +77,7 @@
       "installKind": "exe",
       "bundlePolicy": "review-required",
       "offlinePackage": null,
-      "notes": "Tier-1 target for Moto G, Edge and Razr families."
+      "notes": "Tier-1 OEM metadata for Moto G, Edge and Razr families."
     },
     {
       "id": "huawei-usb",
@@ -86,7 +88,7 @@
       "installKind": "exe-or-inf",
       "bundlePolicy": "review-required",
       "offlinePackage": null,
-      "notes": "Tier-1 target for P, Mate and Nova families."
+      "notes": "Tier-1 OEM metadata for P, Mate and Nova families."
     },
     {
       "id": "xiaomi-usb",
@@ -97,7 +99,7 @@
       "installKind": "exe-or-inf",
       "bundlePolicy": "review-required",
       "offlinePackage": null,
-      "notes": "Tier-1 target for Xiaomi, Redmi and POCO families."
+      "notes": "Tier-1 OEM metadata for Xiaomi, Redmi and POCO families."
     },
     {
       "id": "oppo-usb",
@@ -108,7 +110,7 @@
       "installKind": "exe-or-inf",
       "bundlePolicy": "source-and-license-pending",
       "offlinePackage": null,
-      "notes": "Tier-1 target for Reno, Find and A families."
+      "notes": "Tier-1 metadata for Reno, Find and A families."
     },
     {
       "id": "sony-usb",
@@ -159,7 +161,7 @@
       "installKind": "inf",
       "bundlePolicy": "source-and-license-pending",
       "offlinePackage": null,
-      "notes": "Fallback chipset VID only. Do not select ahead of a matching OEM driver."
+      "notes": "Fallback chipset VID only. Never select ahead of a matching OEM entry."
     },
     {
       "id": "mediatek-usb",
@@ -170,7 +172,24 @@
       "installKind": "inf",
       "bundlePolicy": "source-and-license-pending",
       "offlinePackage": null,
-      "notes": "Fallback chipset VID only. Do not select ahead of a matching OEM driver."
+      "notes": "Fallback chipset VID only. Never select ahead of a matching OEM entry."
+    },
+    {
+      "id": "universal-adb-clockworkmod",
+      "vendor": "Universal",
+      "usbVendorIds": ["04E8", "05C6", "054C", "0B05", "0BB4", "1004", "18D1", "19D2", "22B8", "2717"],
+      "sourceType": "open-source-universal-fallback",
+      "sourceUrl": "https://github.com/koush/UniversalAdbDriver",
+      "installKind": "inf",
+      "bundlePolicy": "verified-redistributable",
+      "offlinePackage": null,
+      "buildSource": {
+        "repository": "https://github.com/koush/UniversalAdbDriver",
+        "commit": "dd8acf4c1e62cc982d3fabaa380abf413640d4f1",
+        "subdirectory": "usb_driver",
+        "license": "Apache-2.0"
+      },
+      "notes": "Bundled only as a fallback. The build parses exact supported hardware IDs from the pinned INF, validates catalog signatures, records SHA-256 hashes, and refuses to produce the bank if signature validation fails."
     }
   ]
 }
