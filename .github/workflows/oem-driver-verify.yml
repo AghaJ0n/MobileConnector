@@ -5,110 +5,31 @@ on:
     branches: [ stable-driver-setup ]
     paths:
       - '.github/workflows/oem-driver-verify.yml'
-      - 'DriverBank/oem-sources.json'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  verify-oem-packages:
-    name: Verify direct INF payloads for OEM drivers
+  inspect-xiaomi:
+    name: Inspect Xiaomi embedded driver payload
     runs-on: windows-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download verify and locate signed INF payloads
+      - uses: actions/checkout@v4
+      - name: Inspect
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $work = Join-Path $env:RUNNER_TEMP 'mc-oem-verify'
+          $ErrorActionPreference='Stop'
+          $work=Join-Path $env:RUNNER_TEMP 'xiaomi-inspect'
           New-Item -ItemType Directory -Force -Path $work | Out-Null
-          $report = [ordered]@{ generatedAtUtc = [DateTime]::UtcNow.ToString('o'); packages = @() }
-
-          function Driver-Row([System.IO.FileInfo]$Inf, [string]$Root) {
-            $text = Get-Content $Inf.FullName -Raw -ErrorAction SilentlyContinue
-            $ids = @([regex]::Matches([string]$text, 'USB\\VID_[0-9A-Fa-f]{4}(?:&PID_[0-9A-Fa-f]{4})?(?:&MI_[0-9A-Fa-f]{2})?') | ForEach-Object { $_.Value.ToUpperInvariant() } | Sort-Object -Unique)
-            $cats = @()
-            foreach ($cat in @(Get-ChildItem $Inf.DirectoryName -File -Filter '*.cat' -ErrorAction SilentlyContinue)) {
-              $sig = Get-AuthenticodeSignature $cat.FullName
-              $cats += [ordered]@{ file=$cat.Name; sha256=(Get-FileHash $cat.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); signature=[string]$sig.Status; signer=if($sig.SignerCertificate){$sig.SignerCertificate.Subject}else{$null} }
-            }
-            [ordered]@{ relativePath=$Inf.FullName.Substring($Root.Length).TrimStart('\'); sha256=(Get-FileHash $Inf.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); hardwareIds=$ids; catalogs=$cats }
-          }
-
-          # Samsung: extract NSIS and keep only Android/ADB INFs with Samsung VID.
-          $samsungUrl = 'https://developer.samsung.com/SDP/file/a2fcaf64-7aa3-49f7-b06f-9e646590d528'
-          $samsung = Join-Path $work 'SAMSUNG_USB_Driver_for_Mobile_Phones_v1.9.5.0.exe'
-          Invoke-WebRequest -Uri $samsungUrl -OutFile $samsung -MaximumRedirection 10 -UseBasicParsing
-          $samsungSig = Get-AuthenticodeSignature $samsung
-          if ($samsungSig.Status -ne 'Valid') { throw "Samsung package signature is $($samsungSig.Status)" }
-          $samsungHash = (Get-FileHash $samsung -Algorithm SHA256).Hash.ToLowerInvariant()
-          $samsungRoot = Join-Path $work 'samsung'
-          New-Item -ItemType Directory -Force -Path $samsungRoot | Out-Null
-          & 7z x -y $samsung "-o$samsungRoot" | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw 'Samsung extraction failed.' }
-          $samsungAdb = @()
-          foreach($inf in @(Get-ChildItem $samsungRoot -Recurse -File -Filter '*.inf')) {
-            $text = Get-Content $inf.FullName -Raw -ErrorAction SilentlyContinue
-            if ($text -match '(?i)VID_04E8' -and ($text -match '(?i)ADB|Android')) { $samsungAdb += Driver-Row $inf $samsungRoot }
-          }
-          if($samsungAdb.Count -eq 0){ throw 'No Samsung ADB INF candidates found.' }
-          $report.packages += [ordered]@{ id='samsung-usb'; version='1.9.5.0'; source=$samsungUrl; archiveKind='nsis-exe'; archiveSha256=$samsungHash; signer=$samsungSig.SignerCertificate.Subject; signature=[string]$samsungSig.Status; directInfCandidates=$samsungAdb }
-          Write-Host "SAMSUNG_ADB_INF_COUNT=$($samsungAdb.Count)"
-          foreach($row in $samsungAdb){ Write-Host "SAMSUNG_ADB_INF=$($row.relativePath)|IDS=$([string]::Join(',',@($row.hardwareIds)))|CATS=$([string]::Join(',',@($row.catalogs.file)))" }
-
-          # Xiaomi: official ZIP -> MiUsbDriver.exe -> embedded ZIP resource -> signed INF payload.
-          $xiaomiUrl = 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip'
-          $xiaomiZip = Join-Path $work 'miflash_unlock_7.6.727.43.zip'
-          Invoke-WebRequest -Uri $xiaomiUrl -OutFile $xiaomiZip -UseBasicParsing
-          $xiaomiZipHash = (Get-FileHash $xiaomiZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          $xiaomiOuter = Join-Path $work 'xiaomi-outer'
-          Expand-Archive $xiaomiZip $xiaomiOuter -Force
-          $miDriver = Get-ChildItem $xiaomiOuter -Recurse -File -Filter 'MiUsbDriver.exe' | Select-Object -First 1
-          if(-not $miDriver){ throw 'MiUsbDriver.exe missing.' }
-          $miSig = Get-AuthenticodeSignature $miDriver.FullName
-          if($miSig.Status -ne 'Valid'){ throw "MiUsbDriver signature is $($miSig.Status)" }
-          $miHash = (Get-FileHash $miDriver.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          $xiaomiExeRoot = Join-Path $work 'xiaomi-exe'
-          New-Item -ItemType Directory -Force -Path $xiaomiExeRoot | Out-Null
-          & 7z x -y $miDriver.FullName "-o$xiaomiExeRoot" | Out-Null
-          if($LASTEXITCODE -ne 0){ throw 'MiUsbDriver extraction failed.' }
-          $nested = Get-ChildItem $xiaomiExeRoot -Recurse -File | Where-Object { $_.Length -gt 0 -and $_.FullName -match 'ZIPRES' } | Select-Object -First 1
-          if(-not $nested){ throw 'Embedded Xiaomi driver ZIP resource not found.' }
-          $xiaomiPayload = Join-Path $work 'xiaomi-payload'
-          New-Item -ItemType Directory -Force -Path $xiaomiPayload | Out-Null
-          & 7z x -y $nested.FullName "-o$xiaomiPayload" | Out-Null
-          if($LASTEXITCODE -ne 0){ throw 'Embedded Xiaomi driver ZIP extraction failed.' }
-          $xiaomiInfs = @()
-          foreach($inf in @(Get-ChildItem $xiaomiPayload -Recurse -File -Filter '*.inf')) { $xiaomiInfs += Driver-Row $inf $xiaomiPayload }
-          if($xiaomiInfs.Count -eq 0){ throw 'No Xiaomi INF found in embedded payload.' }
-          $report.packages += [ordered]@{ id='xiaomi-usb'; version='7.6.727.43'; source=$xiaomiUrl; archiveKind='zip-with-embedded-exe-zip'; archiveSha256=$xiaomiZipHash; installerSha256=$miHash; signer=$miSig.SignerCertificate.Subject; signature=[string]$miSig.Status; directInfCandidates=$xiaomiInfs }
-          Write-Host "XIAOMI_INF_COUNT=$($xiaomiInfs.Count)"
-          foreach($row in $xiaomiInfs){ Write-Host "XIAOMI_INF=$($row.relativePath)|IDS=$([string]::Join(',',@($row.hardwareIds)))|CATS=$([string]::Join(',',@($row.catalogs.file)))" }
-
-          # Google official USB ZIP.
-          $googleUrl = 'https://dl.google.com/android/repository/latest_usb_driver_windows.zip'
-          $googleZip = Join-Path $work 'latest_usb_driver_windows.zip'
-          Invoke-WebRequest -Uri $googleUrl -OutFile $googleZip -UseBasicParsing
-          $googleZipHash = (Get-FileHash $googleZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          $googleRoot = Join-Path $work 'google'
-          Expand-Archive $googleZip $googleRoot -Force
-          $googleInfs = @()
-          foreach($inf in @(Get-ChildItem $googleRoot -Recurse -File -Filter '*.inf')){ $googleInfs += Driver-Row $inf $googleRoot }
-          if($googleInfs.Count -eq 0){ throw 'Google INF missing.' }
-          $report.packages += [ordered]@{ id='google-usb'; version='latest-verified-2026-10-06'; source=$googleUrl; archiveKind='zip'; archiveSha256=$googleZipHash; directInfCandidates=$googleInfs }
-          Write-Host "GOOGLE_INF_COUNT=$($googleInfs.Count)"
-          foreach($row in $googleInfs){ Write-Host "GOOGLE_INF=$($row.relativePath)|CATS=$([string]::Join(',',@($row.catalogs.file)))" }
-
-          $report | ConvertTo-Json -Depth 15 | Set-Content 'oem-driver-verification.json' -Encoding UTF8
-
-      - name: Upload verification report only
-        uses: actions/upload-artifact@v4
-        with:
-          name: MobileConnector-OEM-Driver-Verification
-          path: oem-driver-verification.json
-          if-no-files-found: error
-          retention-days: 30
+          $zip=Join-Path $work 'mi.zip'
+          Invoke-WebRequest 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip' -OutFile $zip -UseBasicParsing
+          $outer=Join-Path $work 'outer'; Expand-Archive $zip $outer -Force
+          $exe=Get-ChildItem $outer -Recurse -File -Filter 'MiUsbDriver.exe' | Select-Object -First 1
+          if(-not $exe){throw 'MiUsbDriver.exe missing'}
+          $root=Join-Path $work 'exe'; New-Item -ItemType Directory -Force -Path $root | Out-Null
+          & 7z x -y $exe.FullName "-o$root" | Out-Host
+          Write-Host '=== EXTRACTED FILES ==='
+          Get-ChildItem $root -Recurse -Force | ForEach-Object { Write-Host ($_.FullName.Substring($root.Length).TrimStart('\') + '|LEN=' + $(if($_.PSIsContainer){0}else{$_.Length})) }
+          Write-Host '=== 7Z TECH LIST ==='
+          & 7z l -slt $exe.FullName | Out-Host
