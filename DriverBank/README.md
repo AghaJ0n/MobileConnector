@@ -1,14 +1,10 @@
 # MobileConnector Driver Bank
 
-This folder is the offline-driver catalog for MobileConnector.
+This folder contains the offline Android USB/ADB driver catalog for MobileConnector.
 
-## Goal
+## v1 goal
 
-Detect the connected Android device from Windows PnP hardware IDs, choose the most specific matching OEM driver package, and install only that package when ADB is unavailable because the Windows USB driver is missing or incorrect.
-
-## v1 coverage strategy
-
-The first release intentionally targets common devices instead of trying to cover every Android model.
+Cover the common phones first, then expand gradually without changing the matching engine.
 
 Tier 1:
 - Samsung Galaxy S / A / M / Note / Z
@@ -18,7 +14,7 @@ Tier 1:
 - Huawei P / Mate / Nova
 - OPPO Reno / Find / A
 
-Tier 2 expansion:
+Tier 2:
 - OnePlus numbered / Nord
 - realme GT / Number / C
 - vivo V / Y / X
@@ -26,37 +22,37 @@ Tier 2 expansion:
 - ZTE / nubia
 - LG and HTC legacy Android devices
 
-New OEM packages and exact model mappings can be added later without changing the matching engine.
+## How matching works
 
-## Matching order
+1. Exact Windows PnP hardware ID (`VID` + `PID` + interface when available).
+2. Known OEM vendor ID.
+3. A suitable driver already present in the Windows Driver Store.
+4. A verified bundled OEM package when redistribution is permitted.
+5. The verified bundled Universal ADB fallback.
+6. Windows Update / manual OEM package as the final fallback.
 
-1. Exact hardware ID match (`VID` + `PID`) when present.
-2. OEM USB Vendor ID (`VID`).
-3. Existing Windows Driver Store package.
-4. Windows Update fallback.
-5. Manual OEM package only when MobileConnector has a verified package entry.
+Qualcomm and MediaTek chipset VIDs are fallback-only and never override a known OEM match.
 
-Chipset VIDs such as Qualcomm and MediaTek are fallback-only and must never override a known OEM match.
+## Offline fallback package
 
-## Offline package layout
+Driver Bank v1.1.0 builds an offline fallback from the open-source **UniversalAdbDriver** project by Koushik Dutta / ClockworkMod, pinned to commit:
 
-When a package is legally redistributable and has been verified, place it under:
+`dd8acf4c1e62cc982d3fabaa380abf413640d4f1`
 
-`DriverBank/packages/<package-id>/<version>/`
+The project is licensed under Apache-2.0. The bank builder copies the driver's `usb_driver` package, parses the exact supported hardware IDs from `android_winusb.inf`, validates the Windows catalog signatures, generates per-file SHA-256 hashes, and creates a lock file. If the catalog signature check fails, the bank build fails instead of shipping the driver.
 
-Each bundled package must have:
+Run on Windows:
 
-- original signed driver files or original signed OEM installer;
-- SHA-256 recorded in `manifest.json`;
-- publisher/signature metadata;
-- supported Windows architectures;
-- license/redistribution evidence;
-- silent-install command only if officially supported.
+`./DriverBank/Build-OfflineBank.ps1`
 
-## Important rule
+Output:
 
-Do **not** copy arbitrary driver downloads into the product. A package is eligible for offline bundling only after its source, signature, hash, and redistribution terms are verified. Entries marked `review-required`, `source-and-license-pending`, or `not-bundled-license-restriction` are catalog entries only and must not be shipped as binaries.
+`MobileConnector-DriverBank-v1.1.0.zip`
 
-## Initial VID catalog
+The generated bank contains `bank.lock.json`, `hardware-ids.json`, signature metadata, SHA-256 metadata, the Apache license, and the offline driver files.
 
-The initial vendor IDs are based on Android/AOSP's historical ADB USB vendor table and OEM links from Android's OEM USB-driver documentation. This catalog is intentionally conservative; exact PID/device mappings will be added from signed INF files as packages are verified.
+## OEM packages
+
+The manifest also tracks official OEM sources. An OEM binary is **not** bundled unless redistribution terms are clearly compatible with shipping it inside MobileConnector. For example, the Google SDK license restricts redistribution, and Samsung's developer EULA grants limited end-user use rather than a general redistribution right. Those entries remain metadata-only for now.
+
+This keeps the first offline bank useful without silently bundling proprietary driver installers whose redistribution rights are unclear.
