@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mobileconnector.local/schemas/driver-bank-v1.json",
+  "title": "MobileConnector Driver Bank Manifest",
+  "type": "object",
+  "required": ["schemaVersion", "bankVersion", "platform", "packages"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "bankVersion": { "type": "string", "minLength": 1 },
+    "generatedFor": { "type": "string" },
+    "platform": { "type": "string" },
+    "matching": { "type": "object" },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "vendor",
+          "usbVendorIds",
+          "sourceType",
+          "installKind",
+          "bundlePolicy",
+          "offlinePackage"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "vendor": { "type": "string", "minLength": 1 },
+          "usbVendorIds": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^[0-9A-F]{4}$" }
+          },
+          "sourceType": { "type": "string" },
+          "sourceUrl": { "type": ["string", "null"] },
+          "installKind": { "type": "string", "enum": ["inf", "exe", "exe-or-inf"] },
+          "bundlePolicy": {
+            "type": "string",
+            "enum": [
+              "verified-redistributable",
+              "review-required",
+              "source-and-license-pending",
+              "not-bundled-license-restriction"
+            ]
+          },
+          "offlinePackage": {
+            "type": ["object", "null"],
+            "properties": {
+              "version": { "type": "string" },
+              "relativePath": { "type": "string" },
+              "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+              "publisher": { "type": "string" },
+              "architectures": {
+                "type": "array",
+                "items": { "type": "string", "enum": ["x64", "x86", "arm64"] }
+              },
+              "installCommand": { "type": ["string", "null"] }
+            },
+            "required": ["version", "relativePath", "sha256", "publisher", "architectures"]
+          },
+          "notes": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
