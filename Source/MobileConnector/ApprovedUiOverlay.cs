@@ -93,8 +93,8 @@ internal sealed partial class ApprovedDashboard : UserControl
 
     private readonly MainForm _form;
     private readonly PictureBox _hero = new();
-    private readonly Bitmap _usbHero;
-    private readonly Bitmap _wifiHero;
+    private Bitmap _usbHero;
+    private Bitmap _wifiHero;
     private readonly ConnectionCard _usbCard;
     private readonly ConnectionCard _wifiCard;
     private readonly Label _readyTitle = new();
@@ -104,7 +104,7 @@ internal sealed partial class ApprovedDashboard : UserControl
     private readonly Label _fpsValue = new();
     private readonly Label _fullscreenValue = new();
     private readonly Label _profileValue = new();
-    private readonly Button _reconnectButton;
+    private Button _reconnectButton = null!;
     private readonly System.Windows.Forms.Timer _pollTimer = new() { Interval = 450 };
     private ConnectionMode _mode;
     private string? _busyText;
