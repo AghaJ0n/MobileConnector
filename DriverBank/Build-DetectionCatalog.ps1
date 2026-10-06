@@ -50,11 +50,11 @@ try {
 
         foreach ($m in [regex]::Matches($line, 'USB\\VID_([0-9A-Fa-f]{4})&PID_([0-9A-Fa-f]{4})(?:&REV_([0-9A-Fa-f]{4}))?(?:&MI_([0-9A-Fa-f]{2}))?')) {
             $vid = $m.Groups[1].Value.ToUpperInvariant()
-            $pid = $m.Groups[2].Value.ToUpperInvariant()
+            $productId = $m.Groups[2].Value.ToUpperInvariant()
             $rev = if ($m.Groups[3].Success) { $m.Groups[3].Value.ToUpperInvariant() } else { $null }
             $mi = if ($m.Groups[4].Success) { $m.Groups[4].Value.ToUpperInvariant() } else { $null }
 
-            $matchKey = "USB\VID_${vid}&PID_${pid}"
+            $matchKey = "USB\VID_${vid}&PID_${productId}"
             if ($mi) { $matchKey += "&MI_${mi}" }
 
             $vendor = if ($vidToVendor.ContainsKey($vid)) { [string]$vidToVendor[$vid] } else { $null }
@@ -72,7 +72,7 @@ try {
                 $entries[$matchKey] = [ordered]@{
                     matchKey = $matchKey
                     vid = $vid
-                    pid = $pid
+                    pid = $productId
                     interface = $mi
                     vendor = $vendor
                     sourceLabel = $sourceLabel
