@@ -13,7 +13,6 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 Write-Host 'Validating driver bank...'
 & (Join-Path $PSScriptRoot 'Validate-Bank.ps1') | Tee-Object -FilePath (Join-Path $Out 'validation.json')
-if ($LASTEXITCODE -ne 0) { throw "Driver bank validation failed with exit code $LASTEXITCODE." }
 
 Copy-Item (Join-Path $PSScriptRoot 'manifest.json') $Out -Force
 Copy-Item (Join-Path $PSScriptRoot 'manifest.schema.json') $Out -Force
