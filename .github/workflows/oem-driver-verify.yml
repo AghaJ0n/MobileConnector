@@ -11,19 +11,33 @@ permissions:
   contents: read
 
 jobs:
-  inspect-xiaomi:
-    name: Locate Xiaomi driver payload
+  verify-xiaomi-inf:
+    name: Verify Xiaomi signed INF payload
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect official archive
+      - name: Verify official Xiaomi Windows driver
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $work=Join-Path $env:RUNNER_TEMP 'xiaomi-locate'; New-Item -ItemType Directory -Force $work | Out-Null
-          $zip=Join-Path $work 'mi.zip'; Invoke-WebRequest 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip' -OutFile $zip -UseBasicParsing
-          $outer=Join-Path $work 'outer'; Expand-Archive $zip $outer -Force
-          Write-Host '=== INF CAT SYS DLL EXE CANDIDATES ==='
-          Get-ChildItem $outer -Recurse -File | Where-Object { $_.Extension -match '^\.(inf|cat|sys|dll|exe)$' } | ForEach-Object { Write-Host ($_.FullName.Substring($outer.Length).TrimStart('\') + '|LEN=' + $_.Length) }
-          Write-Host '=== DRIVER-NAMED PATHS ==='
-          Get-ChildItem $outer -Recurse -Force | Where-Object { $_.FullName -match '(?i)driver|usb|adb' } | ForEach-Object { Write-Host $_.FullName.Substring($outer.Length).TrimStart('\') }
+          $work=Join-Path $env:RUNNER_TEMP 'xiaomi-verify'; New-Item -ItemType Directory -Force $work | Out-Null
+          $zip=Join-Path $work 'mi.zip'
+          Invoke-WebRequest 'https://cdn.cnbj1.fds.api.mi-img.com/flash-tool/miflash_unlock_7.6.727.43.zip' -OutFile $zip -UseBasicParsing
+          $zipHash=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($zipHash -ne '99a3cd6186a9135c319652556cfb8c176743844af1b63070b81f9f4919d064b0'){throw "Xiaomi archive hash changed: $zipHash"}
+          $root=Join-Path $work 'outer'; Expand-Archive $zip $root -Force
+          $inf=Join-Path $root 'driver\win10\android_winusb.inf'
+          if(-not (Test-Path $inf)){throw 'Xiaomi Win10 INF missing'}
+          $infHash=(Get-FileHash $inf -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "XIAOMI_INF_SHA256=$infHash"
+          foreach($catName in @('xiaomiwinusba64.cat','xiaomiwinusb86.cat')){
+            $cat=Join-Path $root ('driver\win10\'+$catName)
+            if(-not (Test-Path $cat)){throw "Missing CAT: $catName"}
+            $sig=Get-AuthenticodeSignature $cat
+            $hash=(Get-FileHash $cat -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "XIAOMI_CAT=$catName"
+            Write-Host "XIAOMI_CAT_SHA256=$hash"
+            Write-Host "XIAOMI_CAT_STATUS=$($sig.Status)"
+            Write-Host "XIAOMI_CAT_SIGNER=$($sig.SignerCertificate.Subject)"
+            if($sig.Status -ne 'Valid'){throw "$catName signature is $($sig.Status)"}
+          }
