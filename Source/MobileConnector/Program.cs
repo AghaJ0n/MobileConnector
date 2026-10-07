@@ -28,7 +28,7 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
-        var main = new SmartMainForm
+        var main = new SmartConnectForm
         {
             Text = "MobileConnector 4.8.4 — Smart Connect"
         };
