@@ -1,29 +1,26 @@
-name: Installer
+name: Delivery 4.8.6
 
 on:
   push:
-    branches: [ stable-driver-setup ]
-    paths:
-      - 'installer/**'
-      - 'DriverBank/**'
-      - '.github/workflows/installer.yml'
-      - 'Build-Once.ps1'
-      - 'Build-Release.ps1'
-      - 'Source/**'
-      - 'MobileConnector.ico'
+    branches: [ delivery-4.8.6 ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+env:
+  SOURCE_COMMIT: 445053533190ffd60ee8d6723743bf4d9af616c3
 
 jobs:
-  build-installer:
-    name: Windows installer - MobileConnector 4.8.6 Smart Connect + Driver Bank v1.6.0
+  build-and-release:
+    name: Deliver MobileConnector 4.8.6 Setup
     runs-on: windows-latest
 
     steps:
-      - name: Checkout stable source
+      - name: Checkout exact stable 4.8.6 source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
 
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
@@ -79,7 +76,6 @@ jobs:
           if ($google.download.installMode -ne 'signed-inf') { throw 'Google must use signed-inf broker install.' }
           if ($xiaomi.download.installMode -ne 'signed-inf') { throw 'Xiaomi must use signed-inf broker install.' }
           if ($samsung.download.installMode -ne 'silent-exe') { throw 'Samsung must use silent broker install.' }
-          Write-Host "Driver Bank ready: version=$($catalog.bankVersion), exact IDs=$($catalog.exactMatchCount), vendors=$($catalog.vendorFallbackCount)"
 
       - name: Smoke-test Driver Broker service
         shell: pwsh
@@ -115,7 +111,6 @@ jobs:
             if ($cmd) { $iscc = $cmd.Source }
           }
           if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup.' }
-
           & $iscc 'installer\MobileConnector.iss'
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
@@ -128,13 +123,21 @@ jobs:
           $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt' -Encoding ASCII
           Write-Host "Installer SHA-256: $hash"
 
-      - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MobileConnector-Setup-v4.8.6-SmartConnect-DriverBank-v1.6.0
-          path: |
-            InstallerOutput/MobileConnector-Setup-v4.8.6.exe
-            InstallerOutput/MobileConnector-Setup-v4.8.6.exe.sha256.txt
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
+      - name: Publish test release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'v4.8.6-test'
+          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe'
+          $hashFile = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt'
+
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $setup $hashFile --clobber --repo $env:GITHUB_REPOSITORY
+          }
+          else {
+            gh release create $tag $setup $hashFile --repo $env:GITHUB_REPOSITORY --target $env:SOURCE_COMMIT --title 'MobileConnector 4.8.6 — Smart Connect (Test)' --notes 'Physical-device test build for the Wi-Fi pairing ready-state fix.'
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the test release failed.' }
