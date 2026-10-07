@@ -6,21 +6,21 @@ using MRR.MobileConnector.Services;
 namespace MRR.MobileConnector;
 
 /// <summary>
-/// Completes the Smart Connect Wi-Fi path after mDNS discovery.
-/// mDNS discovery alone is not treated as a connected device: ADB must report state=device
-/// before scrcpy is launched automatically.
+/// Completes Smart Connect Wi-Fi setup. mDNS discovery alone is never treated
+/// as a connected device: ADB must report state=device before scrcpy starts.
+/// It also turns the last illustrated Wi-Fi guide action into the real pairing flow.
 /// </summary>
 internal sealed class SmartConnectAutoConnect : IDisposable
 {
+    private const string PairGuideTag = "MobileConnector.PairGuideAction";
     private static readonly ConditionalWeakTable<SmartConnectVisualForm, SmartConnectAutoConnect> Instances = new();
 
     private readonly SmartConnectVisualForm _form;
-    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 850 };
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 700 };
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Button? _wifiButton;
     private readonly Button? _usbButton;
     private readonly Button? _primary;
-    private readonly HashSet<IntPtr> _upgradedGuideDialogs = new();
 
     private ToolRuntime? _runtime;
     private bool _wifiSelected;
@@ -58,9 +58,6 @@ internal sealed class SmartConnectAutoConnect : IDisposable
             _primary.Click += (_, _) =>
             {
                 if (!_wifiSelected) return;
-
-                // A normal manual "show phone" click already has a valid device and should
-                // be handled by the form itself. All earlier Wi-Fi CTA states arm auto-connect.
                 if (_primary.Text.Contains("نمایش", StringComparison.OrdinalIgnoreCase)) return;
 
                 _armed = true;
@@ -82,12 +79,10 @@ internal sealed class SmartConnectAutoConnect : IDisposable
 
     private async Task TimerTickAsync()
     {
-        TryUpgradeWifiGuideDialog();
+        PatchWifiGuideDialog();
 
         if (_running || !_wifiSelected || !_armed || _form.IsDisposed || !_form.Visible) return;
         if (DateTime.UtcNow - _armedAtUtc < TimeSpan.FromMilliseconds(1300)) return;
-
-        // The form disables the main CTA while its own check/pair action is still running.
         if (_primary is null || !_primary.Enabled) return;
 
         _running = true;
@@ -107,43 +102,43 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         }
     }
 
-    /// <summary>
-    /// The illustrated Wi-Fi guide used to end with a generic "متوجه شدم" button.
-    /// When the user reaches the final pairing step, turn that button into the next real action.
-    /// The existing guide UI stays untouched; after the dialog closes we continue directly
-    /// to the six-digit pairing-code dialog.
-    /// </summary>
-    private void TryUpgradeWifiGuideDialog()
+    private void PatchWifiGuideDialog()
     {
         if (!_wifiSelected || _form.IsDisposed) return;
 
         foreach (Form dialog in Application.OpenForms.Cast<Form>().ToArray())
         {
-            if (ReferenceEquals(dialog, _form) || dialog.IsDisposed || !dialog.Visible) continue;
-            if (!dialog.Text.Contains("Wi", StringComparison.OrdinalIgnoreCase)) continue;
-            if (_upgradedGuideDialogs.Contains(dialog.Handle)) continue;
+            if (ReferenceEquals(dialog, _form) || dialog.IsDisposed ||
+                !dialog.Text.Contains("Wi", StringComparison.OrdinalIgnoreCase))
+                continue;
 
-            Button? close = FindButtonByText(dialog, "متوجه شدم");
-            if (close is null) continue;
+            Button? action = EnumerateControls(dialog)
+                .OfType<Button>()
+                .FirstOrDefault(b => b.Text.Contains("متوجه شدم", StringComparison.OrdinalIgnoreCase));
 
-            _upgradedGuideDialogs.Add(dialog.Handle);
-            close.Text = "کد Pairing را دارم";
-            bool requested = false;
-            close.Click += (_, _) => requested = true;
-            dialog.FormClosed += (_, _) =>
+            if (action is null || Equals(action.Tag, PairGuideTag)) continue;
+
+            action.Text = "کد Pairing را دارم";
+            action.Tag = PairGuideTag;
+            action.Click += (_, _) =>
             {
-                _upgradedGuideDialogs.Remove(dialog.Handle);
-                if (!requested || _form.IsDisposed) return;
-
-                _form.BeginInvoke(new Action(async () =>
-                {
-                    await StartPairingFromGuideAsync();
-                }));
+                if (_form.IsDisposed || !_form.IsHandleCreated) return;
+                _form.BeginInvoke(new Action(() => _ = BeginPairingFromGuideAsync()));
             };
         }
     }
 
-    private async Task StartPairingFromGuideAsync()
+    private static IEnumerable<Control> EnumerateControls(Control root)
+    {
+        foreach (Control child in root.Controls)
+        {
+            yield return child;
+            foreach (Control nested in EnumerateControls(child))
+                yield return nested;
+        }
+    }
+
+    private async Task BeginPairingFromGuideAsync()
     {
         if (_running || !_wifiSelected || _form.IsDisposed) return;
 
@@ -154,53 +149,10 @@ internal sealed class SmartConnectAutoConnect : IDisposable
             _runtime ??= ToolRuntime.GetOrAsk(_form);
             if (_runtime is null) return;
 
-            SetLabel("_badge", "مرحله Pairing");
-            SetLabel("_title", "در انتظار کد Pairing گوشی");
-            SetLabel("_message", "روی گوشی «Pair device with pairing code» را باز نگه دار؛ صفحه ورود کد خودکار باز می‌شود.");
-            SetLabel("_detail", "در حال پیدا کردن endpoint جفت‌سازی…");
-            if (_primary is not null)
-            {
-                _primary.Text = "در حال آماده‌سازی Pairing…";
-                _primary.Enabled = false;
-            }
+            SetPairingDiscoveryStatus();
 
-            AdbMdnsService? pairing = null;
-            DateTime pairingDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-            while (DateTime.UtcNow < pairingDeadline)
-            {
-                var services = await AdbClient.MdnsServicesAsync(_runtime, _lifetime.Token);
-                pairing = services.FirstOrDefault(s => s.ServiceType == "pairing");
-                if (pairing is not null) break;
-                await Task.Delay(500, _lifetime.Token);
-            }
-
-            if (pairing is null)
-            {
-                SetIncompleteStatus(
-                    "صفحه Pairing گوشی هنوز پیدا نشد",
-                    "روی گوشی Wireless debugging → Pair device with pairing code را باز کن، سپس «بررسی مجدد» را بزن.");
-                return;
-            }
-
-            SetLabel("_title", "کد ۶ رقمی Pairing را وارد کن");
-            SetLabel("_message", "IP و Port را برنامه خودش پیدا کرده؛ فقط کد شش‌رقمی گوشی لازم است.");
-            SetLabel("_detail", pairing.Endpoint);
-
-            MethodInfo? pairMethod = typeof(SmartConnectVisualForm).GetMethod(
-                "PairWifiAsync", BindingFlags.Instance | BindingFlags.NonPublic);
-            if (pairMethod is null)
-                throw new MissingMethodException(nameof(SmartConnectVisualForm), "PairWifiAsync");
-
-            object? invocation = pairMethod.Invoke(_form, new object[] { pairing });
-            if (invocation is Task pairTask)
-                await pairTask;
-            else
-                throw new InvalidOperationException("مسیر Pairing برنامه آماده نیست.");
-
-            // PairWifiAsync performs pair + discovery of the live connect port + adb connect.
-            // Wait for the actual ADB transport before opening scrcpy.
-            DateTime readyDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(12);
-            while (DateTime.UtcNow < readyDeadline)
+            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(18);
+            while (DateTime.UtcNow < deadline)
             {
                 var ready = await GetReadyWifiDevicesAsync();
                 if (ready.Count == 1)
@@ -210,21 +162,26 @@ internal sealed class SmartConnectAutoConnect : IDisposable
                 }
                 if (ready.Count > 1)
                 {
-                    _armed = false;
+                    SetIncompleteStatus("چند گوشی روی Wi‑Fi آماده‌اند", "از صفحه اصلی گوشی موردنظر را انتخاب کن.");
                     return;
                 }
-                await Task.Delay(500, _lifetime.Token);
+
+                var services = await AdbClient.MdnsServicesAsync(_runtime, _lifetime.Token);
+                var pairing = services.FirstOrDefault(s => s.ServiceType == "pairing");
+                if (pairing is not null)
+                {
+                    await PairAndMirrorAsync(pairing);
+                    return;
+                }
+
+                await Task.Delay(550, _lifetime.Token);
             }
 
             SetIncompleteStatus(
-                "Pairing انجام شد، اما اتصال هنوز آماده نیست",
-                "ADB هنوز گوشی را با state=device تأیید نکرد. Wireless debugging را روشن نگه دار و دوباره بررسی کن.");
+                "صفحه Pairing گوشی پیدا نشد",
+                "روی گوشی Wireless debugging → Pair device with pairing code را باز نگه دار، سپس دوباره «کد Pairing را دارم» را بزن.");
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
-        catch (TargetInvocationException ex) when (ex.InnerException is not null)
-        {
-            SetIncompleteStatus("Pairing کامل نشد", Friendly(ex.InnerException.Message));
-        }
         catch (Exception ex)
         {
             SetIncompleteStatus("Pairing کامل نشد", Friendly(ex.Message));
@@ -233,6 +190,90 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         {
             _running = false;
         }
+    }
+
+    private async Task PairAndMirrorAsync(AdbMdnsService pairing)
+    {
+        if (_runtime is null) return;
+
+        string? code = ShowPairCodeOnly(pairing);
+        if (code is null)
+        {
+            SetIncompleteStatus("Pairing لغو شد", "وقتی کد ۶ رقمی روی گوشی آماده بود دوباره ادامه بده.");
+            return;
+        }
+
+        SetLabel("_badge", "در حال Pairing");
+        SetLabel("_title", "دارم گوشی را جفت می‌کنم…");
+        SetLabel("_message", "فقط کد ۶ رقمی استفاده می‌شود؛ IP و Port را برنامه خودش پیدا کرده است.");
+        SetLabel("_detail", pairing.Endpoint);
+        if (_primary is not null)
+        {
+            _primary.Text = "در حال Pairing…";
+            _primary.Enabled = false;
+        }
+
+        var pairResult = await AdbClient.PairAsync(_runtime, pairing.Endpoint, code, _lifetime.Token);
+        if (!pairResult.Ok || !pairResult.Output.Contains("success", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(pairResult.Output)
+                ? "کد Pairing پذیرفته نشد. یک کد جدید بگیر و دوباره امتحان کن."
+                : pairResult.Output);
+
+        AdbMdnsService? connect = await WaitForConnectServiceAsync(pairing.Ip, TimeSpan.FromSeconds(12));
+        if (connect is null)
+            throw new InvalidOperationException("Pairing انجام شد، اما پورت اتصال Wi‑Fi هنوز از گوشی دریافت نشده است.");
+
+        SetConnectingStatus(connect.Endpoint);
+        var connectResult = await AdbClient.ConnectAsync(_runtime, connect.Endpoint, _lifetime.Token);
+        if (ConnectFailed(connectResult))
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(connectResult.Output)
+                ? "اتصال ADB بعد از Pairing کامل نشد."
+                : connectResult.Output);
+
+        DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(12);
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(500, _lifetime.Token);
+            var ready = await GetReadyWifiDevicesAsync();
+            if (ready.Count == 1)
+            {
+                await LaunchMirrorAutomaticallyAsync(ready[0]);
+                return;
+            }
+            if (ready.Count > 1)
+            {
+                SetIncompleteStatus("چند گوشی روی Wi‑Fi آماده‌اند", "از صفحه اصلی گوشی موردنظر را انتخاب کن.");
+                return;
+            }
+        }
+
+        throw new InvalidOperationException("ADB هنوز گوشی را با state=device تأیید نکرد.");
+    }
+
+    private string? ShowPairCodeOnly(AdbMdnsService service)
+    {
+        MethodInfo? method = typeof(SmartConnectVisualForm).GetMethod(
+            "ShowPairCodeDialog", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (method is null)
+            throw new MissingMethodException(nameof(SmartConnectVisualForm), "ShowPairCodeDialog");
+
+        object? result = method.Invoke(_form, new object[] { service });
+        return result as string;
+    }
+
+    private async Task<AdbMdnsService?> WaitForConnectServiceAsync(string ip, TimeSpan timeout)
+    {
+        if (_runtime is null) return null;
+        DateTime deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var services = await AdbClient.MdnsServicesAsync(_runtime, _lifetime.Token);
+            var connect = services.FirstOrDefault(s =>
+                s.ServiceType == "connect" && s.Ip.Equals(ip, StringComparison.OrdinalIgnoreCase));
+            if (connect is not null) return connect;
+            await Task.Delay(500, _lifetime.Token);
+        }
+        return null;
     }
 
     private async Task CompleteWifiConnectionAsync()
@@ -253,24 +294,26 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         if (ready.Count > 1)
         {
             _armed = false;
-            return; // Keep the form's normal multi-device picker flow.
+            return;
         }
 
         var services = await AdbClient.MdnsServicesAsync(_runtime, _lifetime.Token);
         var connect = services.FirstOrDefault(s => s.ServiceType == "connect");
         var pairing = services.FirstOrDefault(s => s.ServiceType == "pairing");
 
-        // Pairing service without a connect service means the user is at the pairing step.
-        // Let the existing UI collect the six-digit code.
         if (connect is null)
         {
             if (pairing is not null)
+            {
                 _armed = false;
+                SetIncompleteStatus(
+                    "کد Pairing آماده است",
+                    "راهنمای Wi‑Fi را باز کن و روی «کد Pairing را دارم» بزن؛ برنامه IP و Port را خودش پیدا می‌کند.");
+            }
             return;
         }
 
         SetConnectingStatus(connect.Endpoint);
-
         var result = await AdbClient.ConnectAsync(_runtime, connect.Endpoint, _lifetime.Token);
         if (ConnectFailed(result))
         {
@@ -281,8 +324,6 @@ internal sealed class SmartConnectAutoConnect : IDisposable
             return;
         }
 
-        // adb connect may return before the transport appears in `adb devices`.
-        // Wait for the actual source of truth instead of declaring success from mDNS alone.
         DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(12);
         while (DateTime.UtcNow < deadline)
         {
@@ -307,7 +348,7 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         SetIncompleteStatus(
             "گوشی روی شبکه پیدا شد، اما هنوز متصل نشده",
             pairingVisible
-                ? "اگر اولین اتصال است، «Pair device with pairing code» را روی گوشی باز کن و دوباره بررسی کن."
+                ? "برای اولین اتصال، راهنمای Wi‑Fi را باز کن و مرحله Pairing را انجام بده."
                 : $"ADB هنوز گوشی را با state=device تأیید نکرد. endpoint فعلی: {connect.Endpoint}");
     }
 
@@ -326,8 +367,6 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         _armed = false;
         SetReadyStatus(device);
 
-        // Reuse the form's own mirror path so LastDevice, scrcpy preferences and the
-        // post-launch state stay consistent with manual "نمایش گوشی" behavior.
         MethodInfo? mirror = typeof(SmartConnectVisualForm).GetMethod(
             "MirrorDeviceAsync", BindingFlags.Instance | BindingFlags.NonPublic);
         if (mirror is null)
@@ -338,6 +377,19 @@ internal sealed class SmartConnectAutoConnect : IDisposable
             await task;
         else
             throw new InvalidOperationException("مسیر نمایش خودکار گوشی آماده نیست.");
+    }
+
+    private void SetPairingDiscoveryStatus()
+    {
+        SetLabel("_badge", "در حال پیدا کردن Pairing");
+        SetLabel("_title", "صفحه Pairing گوشی را باز نگه دار");
+        SetLabel("_message", "دارم endpoint جفت‌سازی را روی شبکه پیدا می‌کنم…");
+        SetLabel("_detail", "Wireless debugging → Pair device with pairing code");
+        if (_primary is not null)
+        {
+            _primary.Text = "در حال پیدا کردن…";
+            _primary.Enabled = false;
+        }
     }
 
     private void SetConnectingStatus(string endpoint)
@@ -365,25 +417,13 @@ internal sealed class SmartConnectAutoConnect : IDisposable
     {
         SetLabel("_badge", "نیاز به تکمیل اتصال");
         SetLabel("_title", title);
-        SetLabel("_message", "Wireless debugging را روشن نگه دار. بعد از انجام راهنما دوباره بررسی کن.");
+        SetLabel("_message", "Wireless debugging را روشن نگه دار و مرحله نمایش‌داده‌شده را انجام بده.");
         SetLabel("_detail", detail);
         if (_primary is not null)
         {
             _primary.Text = "بررسی مجدد";
             _primary.Enabled = true;
         }
-    }
-
-    private static Button? FindButtonByText(Control root, string text)
-    {
-        foreach (Control child in root.Controls)
-        {
-            if (child is Button button && button.Text.Equals(text, StringComparison.Ordinal))
-                return button;
-            Button? nested = FindButtonByText(child, text);
-            if (nested is not null) return nested;
-        }
-        return null;
     }
 
     private static bool ConnectFailed(CommandResult result)
