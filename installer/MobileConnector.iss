@@ -1,6 +1,6 @@
 #define MyAppName "MobileConnector"
 #define MyAppDisplayName "MobileConnector — Smart Connect"
-#define MyAppVersion "4.8.6"
+#define MyAppVersion "4.8.7"
 #define MyAppPublisher "AghaJ0n"
 #define MyAppExeName "MobileConnector.exe"
 
@@ -57,7 +57,6 @@ var
 begin
   if CurStep = ssInstall then
   begin
-    { Stop the previous broker before replacing MobileConnector.exe during upgrades. }
     Exec(ExpandConstant('{sys}\sc.exe'), 'stop MobileConnectorDriverBroker', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Sleep(1000);
   end;

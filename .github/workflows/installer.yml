@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer - MobileConnector 4.8.6 Smart Connect + Driver Bank v1.6.0
+    name: Windows installer - MobileConnector 4.8.7 Smart Connect + Driver Bank v1.6.0
     runs-on: windows-latest
 
     steps:
@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $bankDest = 'Release\MobileConnector-v4.8.6-win-x64-portable\DriverBank'
+          $bankDest = 'Release\MobileConnector-v4.8.7-win-x64-portable\DriverBank'
           New-Item -ItemType Directory -Force -Path $bankDest | Out-Null
 
           .\DriverBank\Build-DetectionCatalog.ps1 -OutputPath (Join-Path $bankDest 'detection-catalog.json')
@@ -85,7 +85,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = (Resolve-Path 'Release\MobileConnector-v4.8.6-win-x64-portable\MobileConnector.exe').Path
+          $exe = (Resolve-Path 'Release\MobileConnector-v4.8.7-win-x64-portable\MobileConnector.exe').Path
           try {
             $p = Start-Process -FilePath $exe -ArgumentList '--install-driver-broker' -PassThru -Wait
             if ($p.ExitCode -ne 0) { throw "Broker install command failed: $($p.ExitCode)" }
@@ -122,10 +122,10 @@ jobs:
       - name: Verify installer
         shell: pwsh
         run: |
-          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe'
+          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.7.exe'
           if (-not (Test-Path $setup -PathType Leaf)) { throw "Installer not found: $setup" }
           $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
-          $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt' -Encoding ASCII
+          $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.7.exe.sha256.txt' -Encoding ASCII
           Write-Host "Installer SHA-256: $hash"
 
       - name: Publish verified Setup as prerelease asset
@@ -134,12 +134,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = "v4.8.6-test-$env:GITHUB_RUN_NUMBER"
-          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe'
-          $hashFile = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt'
+          $tag = "v4.8.7-test-$env:GITHUB_RUN_NUMBER"
+          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.7.exe'
+          $hashFile = 'InstallerOutput\MobileConnector-Setup-v4.8.7.exe.sha256.txt'
           gh release create $tag $setup $hashFile `
             --repo $env:GITHUB_REPOSITORY `
             --target $env:GITHUB_SHA `
-            --title 'MobileConnector 4.8.6 — Smart Connect (Test)' `
+            --title 'MobileConnector 4.8.7 — Smart Connect (Test)' `
             --notes 'Verified physical-test candidate for Wi-Fi pairing/Ready-state flow. Driver Bank v1.6.0.' `
             --prerelease

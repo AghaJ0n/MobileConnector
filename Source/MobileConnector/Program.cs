@@ -30,7 +30,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         var main = new SmartConnectVisualForm
         {
-            Text = "MobileConnector 4.8.6 — Smart Connect"
+            Text = "MobileConnector 4.8.7 — Smart Connect"
         };
         SmartConnectWifiFlow.Attach(main);
         Application.Run(main);
