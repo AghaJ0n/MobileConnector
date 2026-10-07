@@ -3,7 +3,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.5'
+$Version = '4.8.6'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
