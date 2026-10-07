@@ -32,7 +32,7 @@ internal static class Program
         {
             Text = "MobileConnector 4.8.6 — Smart Connect"
         };
-        SmartConnectAutoConnect.Attach(main);
+        SmartConnectWifiFlow.Attach(main);
         Application.Run(main);
     }
 }
