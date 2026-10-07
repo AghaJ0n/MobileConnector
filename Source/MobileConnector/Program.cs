@@ -30,7 +30,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         var main = new SmartMainForm
         {
-            Text = "MobileConnector " + Application.ProductVersion + " — Smart Connect"
+            Text = "MobileConnector 4.8.4 — Smart Connect"
         };
         Application.Run(main);
     }
