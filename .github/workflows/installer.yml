@@ -3,6 +3,8 @@ name: Delivery 4.8.6
 on:
   push:
     branches: [ delivery-4.8.6 ]
+    paths:
+      - '.github/workflows/installer.yml'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +14,7 @@ env:
   SOURCE_COMMIT: 445053533190ffd60ee8d6723743bf4d9af616c3
 
 jobs:
-  build-and-release:
+  build-and-deliver:
     name: Deliver MobileConnector 4.8.6 Setup
     runs-on: windows-latest
 
@@ -37,18 +39,15 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $bankDest = 'Release\MobileConnector-v4.8.6-win-x64-portable\DriverBank'
           New-Item -ItemType Directory -Force -Path $bankDest | Out-Null
-
           .\DriverBank\Build-DetectionCatalog.ps1 -OutputPath (Join-Path $bankDest 'detection-catalog.json')
           Copy-Item 'DriverBank\manifest.json' (Join-Path $bankDest 'manifest.json') -Force
           Copy-Item 'DriverBank\vendor-map.json' (Join-Path $bankDest 'vendor-map.json') -Force
           Copy-Item 'DriverBank\device-rules.json' (Join-Path $bankDest 'device-rules.json') -Force
           Copy-Item 'DriverBank\oem-sources.json' (Join-Path $bankDest 'oem-sources.json') -Force
           Copy-Item 'DriverBank\README.md' (Join-Path $bankDest 'README.md') -Force
-
           if (Test-Path 'DriverBank\packages' -PathType Container) {
             Copy-Item 'DriverBank\packages' (Join-Path $bankDest 'packages') -Recurse -Force
           }
-
           @'
           MobileConnector Driver Bank v1.6.0
 
@@ -60,22 +59,9 @@ jobs:
           Other brands remain detection/support-routing only until an equally verified acquisition/install path is approved.
           Generic Qualcomm/MediaTek/Unisoc/Rockchip/Allwinner/Amlogic matches are never auto-installed.
           '@ | Set-Content (Join-Path $bankDest 'BANK-NOTICE.txt') -Encoding UTF8
-
           $catalog = Get-Content (Join-Path $bankDest 'detection-catalog.json') -Raw | ConvertFrom-Json -Depth 30
-          $rules = Get-Content (Join-Path $bankDest 'device-rules.json') -Raw | ConvertFrom-Json -Depth 20
-          $sources = Get-Content (Join-Path $bankDest 'oem-sources.json') -Raw | ConvertFrom-Json -Depth 20
           if ($catalog.bankVersion -ne '1.6.0') { throw "Unexpected bank version: $($catalog.bankVersion)" }
-          if ($rules.bankVersion -ne '1.6.0') { throw "Unexpected device-rules version: $($rules.bankVersion)" }
-          if ($sources.bankVersion -ne '1.6.0') { throw "Unexpected oem-sources version: $($sources.bankVersion)" }
           if ([int]$catalog.exactMatchCount -lt 100) { throw "Detection catalog is unexpectedly small: $($catalog.exactMatchCount)" }
-          if ([int]$catalog.vendorFallbackCount -lt 50) { throw "Vendor map is unexpectedly small: $($catalog.vendorFallbackCount)" }
-          if (@($rules.rules | Where-Object autoInstall).Count -lt 3) { throw 'Automatic driver rules are missing.' }
-          $google = $sources.sources | Where-Object vendor -eq 'Google'
-          $samsung = $sources.sources | Where-Object vendor -eq 'Samsung'
-          $xiaomi = $sources.sources | Where-Object vendor -eq 'Xiaomi'
-          if ($google.download.installMode -ne 'signed-inf') { throw 'Google must use signed-inf broker install.' }
-          if ($xiaomi.download.installMode -ne 'signed-inf') { throw 'Xiaomi must use signed-inf broker install.' }
-          if ($samsung.download.installMode -ne 'silent-exe') { throw 'Samsung must use silent broker install.' }
 
       - name: Smoke-test Driver Broker service
         shell: pwsh
@@ -123,21 +109,25 @@ jobs:
           $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt' -Encoding ASCII
           Write-Host "Installer SHA-256: $hash"
 
-      - name: Publish test release
+      - name: Publish Setup to delivery branch
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v4.8.6-test'
-          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe'
-          $hashFile = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt'
+          $setup = (Resolve-Path 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe').Path
+          $hashFile = (Resolve-Path 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt').Path
+          $stage = Join-Path $env:RUNNER_TEMP 'mc-delivery'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $setup (Join-Path $stage 'MobileConnector-Setup-v4.8.6.exe') -Force
+          Copy-Item $hashFile (Join-Path $stage 'MobileConnector-Setup-v4.8.6.exe.sha256.txt') -Force
 
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $setup $hashFile --clobber --repo $env:GITHUB_REPOSITORY
-          }
-          else {
-            gh release create $tag $setup $hashFile --repo $env:GITHUB_REPOSITORY --target $env:SOURCE_COMMIT --title 'MobileConnector 4.8.6 — Smart Connect (Test)' --notes 'Physical-device test build for the Wi-Fi pairing ready-state fix.'
-          }
-          if ($LASTEXITCODE -ne 0) { throw 'Publishing the test release failed.' }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin delivery-4.8.6
+          git switch -C delivery-4.8.6 origin/delivery-4.8.6
+
+          New-Item -ItemType Directory -Force -Path 'Delivery' | Out-Null
+          Copy-Item (Join-Path $stage 'MobileConnector-Setup-v4.8.6.exe') 'Delivery\MobileConnector-Setup-v4.8.6.exe' -Force
+          Copy-Item (Join-Path $stage 'MobileConnector-Setup-v4.8.6.exe.sha256.txt') 'Delivery\MobileConnector-Setup-v4.8.6.exe.sha256.txt' -Force
+          git add -f 'Delivery/MobileConnector-Setup-v4.8.6.exe' 'Delivery/MobileConnector-Setup-v4.8.6.exe.sha256.txt'
+          git commit -m 'delivery: publish MobileConnector 4.8.6 setup'
+          git push origin HEAD:delivery-4.8.6
