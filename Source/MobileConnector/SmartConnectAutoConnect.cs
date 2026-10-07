@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
@@ -7,7 +8,7 @@ namespace MRR.MobileConnector;
 
 /// <summary>
 /// Completes Smart Connect Wi-Fi setup. mDNS discovery alone is never treated
-/// as a connected device: ADB must report state=device before scrcpy starts.
+/// as a connected device: ADB must report state=device before the UI becomes ready.
 /// It also turns the last illustrated Wi-Fi guide action into the real pairing flow.
 /// </summary>
 internal sealed class SmartConnectAutoConnect : IDisposable
@@ -58,7 +59,7 @@ internal sealed class SmartConnectAutoConnect : IDisposable
             _primary.Click += (_, _) =>
             {
                 if (!_wifiSelected) return;
-                if (_primary.Text.Contains("نمایش", StringComparison.OrdinalIgnoreCase)) return;
+                if (IsReadyActionText(_primary.Text)) return;
 
                 _armed = true;
                 _armedAtUtc = DateTime.UtcNow;
@@ -76,6 +77,10 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         var helper = new SmartConnectAutoConnect(form);
         Instances.Add(form, helper);
     }
+
+    private static bool IsReadyActionText(string text) =>
+        text.Contains("نمایش", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("انتخاب گوشی", StringComparison.OrdinalIgnoreCase);
 
     private async Task TimerTickAsync()
     {
@@ -157,12 +162,12 @@ internal sealed class SmartConnectAutoConnect : IDisposable
                 var ready = await GetReadyWifiDevicesAsync();
                 if (ready.Count == 1)
                 {
-                    await LaunchMirrorAutomaticallyAsync(ready[0]);
+                    ShowReadyState(ready[0]);
                     return;
                 }
                 if (ready.Count > 1)
                 {
-                    SetIncompleteStatus("چند گوشی روی Wi‑Fi آماده‌اند", "از صفحه اصلی گوشی موردنظر را انتخاب کن.");
+                    ShowMultipleReadyState(ready);
                     return;
                 }
 
@@ -170,7 +175,7 @@ internal sealed class SmartConnectAutoConnect : IDisposable
                 var pairing = services.FirstOrDefault(s => s.ServiceType == "pairing");
                 if (pairing is not null)
                 {
-                    await PairAndMirrorAsync(pairing);
+                    await PairAndPrepareAsync(pairing);
                     return;
                 }
 
@@ -192,7 +197,7 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         }
     }
 
-    private async Task PairAndMirrorAsync(AdbMdnsService pairing)
+    private async Task PairAndPrepareAsync(AdbMdnsService pairing)
     {
         if (_runtime is null) return;
 
@@ -237,12 +242,12 @@ internal sealed class SmartConnectAutoConnect : IDisposable
             var ready = await GetReadyWifiDevicesAsync();
             if (ready.Count == 1)
             {
-                await LaunchMirrorAutomaticallyAsync(ready[0]);
+                ShowReadyState(ready[0]);
                 return;
             }
             if (ready.Count > 1)
             {
-                SetIncompleteStatus("چند گوشی روی Wi‑Fi آماده‌اند", "از صفحه اصلی گوشی موردنظر را انتخاب کن.");
+                ShowMultipleReadyState(ready);
                 return;
             }
         }
@@ -294,6 +299,7 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         if (ready.Count > 1)
         {
             _armed = false;
+            ShowMultipleReadyState(ready);
             return;
         }
 
@@ -338,6 +344,7 @@ internal sealed class SmartConnectAutoConnect : IDisposable
             if (ready.Count > 1)
             {
                 _armed = false;
+                ShowMultipleReadyState(ready);
                 return;
             }
         }
@@ -355,18 +362,48 @@ internal sealed class SmartConnectAutoConnect : IDisposable
     private async Task<IReadOnlyList<AndroidDevice>> GetReadyWifiDevicesAsync()
     {
         if (_runtime is null) return Array.Empty<AndroidDevice>();
-        var devices = await AdbClient.DevicesAsync(_runtime, _lifetime.Token);
-        return devices
+
+        var ready = (await AdbClient.DevicesAsync(_runtime, _lifetime.Token))
             .Where(d => d.Link.Equals("Wi-Fi", StringComparison.OrdinalIgnoreCase) &&
                         d.State.Equals("device", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (ready.Count <= 1) return ready;
+
+        // Wireless debugging can leave an older ADB port alive briefly after a new
+        // mDNS connect port appears. Treat endpoints from the same phone IP as one
+        // physical phone and prefer the endpoint currently advertised by mDNS.
+        var services = await AdbClient.MdnsServicesAsync(_runtime, _lifetime.Token);
+        var liveEndpoints = services
+            .Where(s => s.ServiceType == "connect")
+            .Select(s => s.Endpoint)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        string DeviceKey(AndroidDevice device)
+        {
+            return AdbClient.TryGetEndpointAddress(device.Serial, out string address)
+                ? "ip:" + address
+                : "serial:" + device.Serial;
+        }
+
+        return ready
+            .GroupBy(DeviceKey, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group
+                .OrderByDescending(device => liveEndpoints.Contains(device.Serial))
+                .ThenByDescending(device => device.Serial, StringComparer.OrdinalIgnoreCase)
+                .First())
             .ToList();
     }
 
     private async Task LaunchMirrorAutomaticallyAsync(AndroidDevice device)
     {
         _armed = false;
-        SetReadyStatus(device);
+        SetReadyStatus(device, autoLaunch: true);
+        await MirrorDeviceFromHelperAsync(device);
+    }
 
+    private async Task MirrorDeviceFromHelperAsync(AndroidDevice device)
+    {
         MethodInfo? mirror = typeof(SmartConnectVisualForm).GetMethod(
             "MirrorDeviceAsync", BindingFlags.Instance | BindingFlags.NonPublic);
         if (mirror is null)
@@ -376,7 +413,69 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         if (invocation is Task task)
             await task;
         else
-            throw new InvalidOperationException("مسیر نمایش خودکار گوشی آماده نیست.");
+            throw new InvalidOperationException("مسیر نمایش گوشی آماده نیست.");
+    }
+
+    private async Task ChooseAndMirrorFromHelperAsync(IReadOnlyList<AndroidDevice> devices)
+    {
+        MethodInfo? picker = typeof(SmartConnectVisualForm).GetMethod(
+            "ShowDevicePicker", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (picker is null)
+            throw new MissingMethodException(nameof(SmartConnectVisualForm), "ShowDevicePicker");
+
+        object? selected = picker.Invoke(_form, new object[] { devices });
+        if (selected is AndroidDevice device)
+            await MirrorDeviceFromHelperAsync(device);
+    }
+
+    private void ShowReadyState(AndroidDevice device)
+    {
+        _armed = false;
+        SetReadyStatus(device, autoLaunch: false);
+        SetPrimaryAction(() => MirrorDeviceFromHelperAsync(device));
+        HideHelp();
+    }
+
+    private void ShowMultipleReadyState(IReadOnlyList<AndroidDevice> devices)
+    {
+        _armed = false;
+        SetLabel("_badge", "Wi‑Fi  •  آماده");
+        SetLabel("_title", "چند گوشی روی Wi‑Fi آماده‌اند");
+        SetLabel("_message", "گوشی موردنظرت را انتخاب کن.");
+        SetLabel("_detail", $"{devices.Count} دستگاه آماده برای نمایش");
+        SetFooter("●  Wi‑Fi آماده", Color.FromArgb(16, 142, 103));
+        SetPrimary("انتخاب گوشی", () => ChooseAndMirrorFromHelperAsync(devices));
+        HideHelp();
+    }
+
+    private void SetPrimary(string text, Func<Task> action)
+    {
+        SetPrimaryAction(action);
+        if (_primary is null) return;
+        _primary.Text = text;
+        _primary.Enabled = true;
+        _primary.Visible = true;
+    }
+
+    private void SetPrimaryAction(Func<Task> action)
+    {
+        FieldInfo? field = typeof(SmartConnectVisualForm).GetField(
+            "_primaryAction", BindingFlags.Instance | BindingFlags.NonPublic);
+        field?.SetValue(_form, action);
+    }
+
+    private void HideHelp()
+    {
+        var help = GetPrivateField<LinkLabel>("_help");
+        if (help is not null) help.Visible = false;
+    }
+
+    private void SetFooter(string text, Color color)
+    {
+        var footer = GetPrivateField<Label>("_footerStatus");
+        if (footer is null) return;
+        footer.Text = text;
+        footer.ForeColor = color;
     }
 
     private void SetPairingDiscoveryStatus()
@@ -405,12 +504,17 @@ internal sealed class SmartConnectAutoConnect : IDisposable
         }
     }
 
-    private void SetReadyStatus(AndroidDevice device)
+    private void SetReadyStatus(AndroidDevice device, bool autoLaunch)
     {
-        SetLabel("_badge", "Wi‑Fi  •  متصل");
+        SetLabel("_badge", "Wi‑Fi  •  آماده");
         SetLabel("_title", "اتصال Wi‑Fi برقرار شد");
-        SetLabel("_message", "گوشی آماده است؛ تصویر آن را خودکار باز می‌کنم…");
+        SetLabel("_message", autoLaunch
+            ? "گوشی آماده است؛ تصویر آن را خودکار باز می‌کنم…"
+            : "گوشی آماده است؛ برای باز کردن تصویر روی دکمه زیر بزن.");
         SetLabel("_detail", device.Serial);
+        SetFooter("●  Wi‑Fi آماده", Color.FromArgb(16, 142, 103));
+        if (!autoLaunch)
+            SetPrimary("نمایش تصویر", () => MirrorDeviceFromHelperAsync(device));
     }
 
     private void SetIncompleteStatus(string title, string detail)
