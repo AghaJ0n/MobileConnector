@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer - Smart UX + Driver Bank v1.6.0
+    name: Windows installer - MobileConnector 4.8.4 Smart Connect + Driver Bank v1.6.0
     runs-on: windows-latest
 
     steps:
@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $bankDest = 'Release\MobileConnector-v4.8.3-win-x64-portable\DriverBank'
+          $bankDest = 'Release\MobileConnector-v4.8.4-win-x64-portable\DriverBank'
           New-Item -ItemType Directory -Force -Path $bankDest | Out-Null
 
           .\DriverBank\Build-DetectionCatalog.ps1 -OutputPath (Join-Path $bankDest 'detection-catalog.json')
@@ -85,7 +85,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = (Resolve-Path 'Release\MobileConnector-v4.8.3-win-x64-portable\MobileConnector.exe').Path
+          $exe = (Resolve-Path 'Release\MobileConnector-v4.8.4-win-x64-portable\MobileConnector.exe').Path
           try {
             $p = Start-Process -FilePath $exe -ArgumentList '--install-driver-broker' -PassThru -Wait
             if ($p.ExitCode -ne 0) { throw "Broker install command failed: $($p.ExitCode)" }
@@ -122,19 +122,19 @@ jobs:
       - name: Verify installer
         shell: pwsh
         run: |
-          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.3.exe'
+          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.4.exe'
           if (-not (Test-Path $setup -PathType Leaf)) { throw "Installer not found: $setup" }
           $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
-          $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.3.exe.sha256.txt' -Encoding ASCII
+          $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.4.exe.sha256.txt' -Encoding ASCII
           Write-Host "Installer SHA-256: $hash"
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MobileConnector-Setup-v4.8.3-SmartUX-DriverBank-v1.6.0
+          name: MobileConnector-Setup-v4.8.4-SmartConnect-DriverBank-v1.6.0
           path: |
-            InstallerOutput/MobileConnector-Setup-v4.8.3.exe
-            InstallerOutput/MobileConnector-Setup-v4.8.3.exe.sha256.txt
+            InstallerOutput/MobileConnector-Setup-v4.8.4.exe
+            InstallerOutput/MobileConnector-Setup-v4.8.4.exe.sha256.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

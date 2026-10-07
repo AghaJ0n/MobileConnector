@@ -28,6 +28,10 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
-        Application.Run(new SmartMainForm());
+        var main = new SmartMainForm
+        {
+            Text = "MobileConnector " + Application.ProductVersion + " — Smart Connect"
+        };
+        Application.Run(main);
     }
 }

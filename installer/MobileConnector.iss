@@ -1,15 +1,16 @@
 #define MyAppName "MobileConnector"
-#define MyAppVersion "4.8.3"
+#define MyAppDisplayName "MobileConnector — Smart Connect"
+#define MyAppVersion "4.8.4"
 #define MyAppPublisher "AghaJ0n"
 #define MyAppExeName "MobileConnector.exe"
 
 [Setup]
 AppId={{9B7A47AF-FA41-4D84-9B7E-A75C7D5D2A91}
-AppName={#MyAppName}
+AppName={#MyAppDisplayName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
-DefaultGroupName={#MyAppName}
+DefaultGroupName={#MyAppDisplayName}
 DisableProgramGroupPage=yes
 OutputDir=..\InstallerOutput
 OutputBaseFilename=MobileConnector-Setup-v{#MyAppVersion}
@@ -24,10 +25,10 @@ PrivilegesRequired=admin
 CloseApplications=yes
 RestartApplications=no
 VersionInfoVersion={#MyAppVersion}.0
-VersionInfoProductName={#MyAppName}
+VersionInfoProductName={#MyAppDisplayName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppName} Setup with Driver Bank and Driver Broker
+VersionInfoDescription={#MyAppDisplayName} Setup with Driver Bank and Driver Broker
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -39,12 +40,12 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "..\Release\MobileConnector-v{#MyAppVersion}-win-x64-portable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--install-driver-broker"; StatusMsg: "Configuring MobileConnector Driver Broker..."; Flags: runhidden waituntilterminated
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppDisplayName}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--uninstall-driver-broker"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveDriverBroker"

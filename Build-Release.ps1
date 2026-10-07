@@ -3,7 +3,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.3'
+$Version = '4.8.4'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
@@ -21,7 +21,7 @@ if (-not (Test-Path $exe -PathType Leaf)) { throw 'Portable executable was not p
 
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
 @"
-Mobile Connector v$Version - Windows x64 Portable
+MobileConnector $Version — Smart Connect - Windows x64 Portable
 
 این خروجی self-contained است و برای اجرای عادی به .NET SDK یا Build Script نیاز ندارد.
 scrcpy/ADB داخل خود برنامه Embed شده و در اولین اجرای برنامه در Cache محلی استخراج می‌شود.

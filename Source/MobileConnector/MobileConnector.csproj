@@ -6,9 +6,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MobileConnector</AssemblyName>
+    <AssemblyTitle>MobileConnector — Smart Connect</AssemblyTitle>
+    <Product>MobileConnector — Smart Connect</Product>
+    <Description>Simple and smart Android-to-Windows connection.</Description>
     <RootNamespace>MRR.MobileConnector</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>4.8.3</Version>
+    <Version>4.8.4</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon>AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
