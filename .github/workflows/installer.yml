@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-installer:
@@ -128,13 +128,18 @@ jobs:
           $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt' -Encoding ASCII
           Write-Host "Installer SHA-256: $hash"
 
-      - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MobileConnector-Setup-v4.8.6-SmartConnect-DriverBank-v1.6.0
-          path: |
-            InstallerOutput/MobileConnector-Setup-v4.8.6.exe
-            InstallerOutput/MobileConnector-Setup-v4.8.6.exe.sha256.txt
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
+      - name: Publish verified Setup as prerelease asset
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "v4.8.6-test-$env:GITHUB_RUN_NUMBER"
+          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe'
+          $hashFile = 'InstallerOutput\MobileConnector-Setup-v4.8.6.exe.sha256.txt'
+          gh release create $tag $setup $hashFile `
+            --repo $env:GITHUB_REPOSITORY `
+            --target $env:GITHUB_SHA `
+            --title 'MobileConnector 4.8.6 — Smart Connect (Test)' `
+            --notes 'Verified physical-test candidate for Wi-Fi pairing/Ready-state flow. Driver Bank v1.6.0.' `
+            --prerelease
