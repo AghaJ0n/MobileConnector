@@ -91,3 +91,67 @@ jobs:
           token: ${{ secrets.PUBLIC_RELEASES_TOKEN }}
           path: public-repo
           fetch-depth: 1
+
+      - name: Prepare stable channel metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.resolve.outputs.version }}'
+          $publicRepo = 'AghaJ0n/MobileConnector-Releases'
+          $tag = "v$version"
+          $stable = [ordered]@{
+            version = $version
+            downloadUrl = "https://github.com/$publicRepo/releases/download/$tag/MobileConnector-Setup-v$version.exe"
+            sha256 = '${{ steps.verify.outputs.setup_sha }}'
+            notes = 'Visible update progress, integrity verification, rollback messaging, and component-based incremental updates. Driver Bank v1.6.0.'
+            incrementalManifestUrl = "https://github.com/$publicRepo/releases/download/$tag/MobileConnector-UpdateManifest-v$version.json"
+          }
+          $stable | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath 'public-repo\stable.json' -Encoding utf8
+
+      - name: Publish verified assets to public release
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: AghaJ0n/MobileConnector-Releases
+          token: ${{ secrets.PUBLIC_RELEASES_TOKEN }}
+          tag_name: v${{ steps.resolve.outputs.version }}
+          target_commitish: main
+          name: MobileConnector ${{ steps.resolve.outputs.version }} — Stable
+          body: Verified CI build published to the MobileConnector public update channel. Driver Bank v1.6.0.
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: publish/*
+
+      - name: Promote stable.json after release upload succeeds
+        shell: pwsh
+        working-directory: public-repo
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add stable.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'stable.json is already current.'
+            exit 0
+          }
+          git commit -m "release: promote MobileConnector ${{ steps.resolve.outputs.version }} to stable"
+          git push origin HEAD:main
+
+      - name: Verify public update channel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.resolve.outputs.version }}'
+          $expectedHash = '${{ steps.verify.outputs.setup_sha }}'
+          $stable = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json'
+          if ($stable.version -ne $version) { throw 'Public stable.json version verification failed.' }
+          if ($stable.sha256 -ne $expectedHash) { throw 'Public stable.json SHA-256 verification failed.' }
+          if ([string]::IsNullOrWhiteSpace($stable.incrementalManifestUrl)) { throw 'Public incremental manifest URL is missing.' }
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/AghaJ0n/MobileConnector-Releases/releases/tags/v$version" -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          $setupName = "MobileConnector-Setup-v$version.exe"
+          $manifestName = "MobileConnector-UpdateManifest-v$version.json"
+          if (-not (@($release.assets | Where-Object name -eq $setupName))) { throw 'Public Setup asset is missing.' }
+          if (-not (@($release.assets | Where-Object name -eq $manifestName))) { throw 'Public incremental manifest asset is missing.' }
+          Write-Host "Public update channel is live on MobileConnector $version" -ForegroundColor Green
