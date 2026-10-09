@@ -113,10 +113,11 @@ try {
         }
     })
 
+    # Keep this catalog deterministic. Volatile build timestamps make an unchanged
+    # Driver Bank look different and force needless incremental downloads.
     $catalog = [ordered]@{
         schemaVersion = 2
         bankVersion = $manifest.bankVersion
-        generatedAtUtc = [DateTime]::UtcNow.ToString('o')
         purpose = 'broad-android-usb-detection-metadata'
         exactMatchCount = $entries.Count
         vendorFallbackCount = $vidFallbacks.Count
