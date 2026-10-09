@@ -122,14 +122,14 @@ jobs:
           $program = Get-Content 'Source\MobileConnector\Program.cs' -Raw
           $updater = Get-Content 'Source\MobileConnector\GitHubUpdateControllerV4811.cs' -Raw
           $hostPath = (Resolve-Path 'Source\MobileConnector\Apply-MobileConnectorUpdate.ps1').Path
-          $host = Get-Content $hostPath -Raw
+          $hostScript = Get-Content $hostPath -Raw
           $installer = Get-Content 'installer\MobileConnector.iss' -Raw
           if ($program -notmatch 'GitHubUpdateControllerV4811\.Attach') { throw '4.8.11 updater controller is not attached.' }
           foreach ($text in @('در حال دانلود به‌روزرسانی','در حال بررسی صحت فایل‌ها','به‌روزرسانی انجام شد','--update-complete','--update-failed')) {
             if (-not $updater.Contains($text)) { throw "Updater UX marker missing: $text" }
           }
           foreach ($text in @('در حال نصب به‌روزرسانی','در حال بررسی نهایی','به‌روزرسانی انجام شد','به‌روزرسانی کامل نشد','--update-complete','--update-failed')) {
-            if (-not $host.Contains($text)) { throw "Update Host UX marker missing: $text" }
+            if (-not $hostScript.Contains($text)) { throw "Update Host UX marker missing: $text" }
           }
           $tokens = $null
           $parseErrors = $null
