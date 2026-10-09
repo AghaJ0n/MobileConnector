@@ -4,10 +4,6 @@ on:
   workflow_run:
     workflows: ["Installer"]
     types: [completed]
-  push:
-    branches: [stable-driver-setup]
-    paths:
-      - '.github/workflows/public-release-publisher.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,19 +24,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $releases = & gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_run') {
             $runNumber = '${{ github.event.workflow_run.run_number }}'
             $headSha = '${{ github.event.workflow_run.head_sha }}'
-            $releases = & gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
             $release = @($releases | Where-Object {
               $_.tag_name -match "-test-$runNumber$" -and $_.target_commitish -eq $headSha
             }) | Select-Object -First 1
             if (-not $release) { throw "Verified private prerelease for Installer run $runNumber was not found." }
-            $sourceTag = [string]$release.tag_name
           }
           else {
-            $sourceTag = 'v4.8.11-test-70'
+            $release = @($releases | Where-Object {
+              $_.prerelease -and $_.tag_name -match '^v[0-9]+\.[0-9]+\.[0-9]+-test-[0-9]+$'
+            }) | Select-Object -First 1
+            if (-not $release) { throw 'No verified private prerelease was found.' }
           }
+          $sourceTag = [string]$release.tag_name
           if ($sourceTag -notmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+)-test-[0-9]+$') { throw "Unexpected source tag: $sourceTag" }
           $version = $Matches['version']
           "source_tag=$sourceTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -68,19 +67,51 @@ jobs:
           if (-not (Test-Path $setup -PathType Leaf)) { throw "Setup missing: $setup" }
           if (-not (Test-Path $hashFile -PathType Leaf)) { throw "Setup hash file missing: $hashFile" }
           if (-not (Test-Path $manifestPath -PathType Leaf)) { throw "Incremental manifest missing: $manifestPath" }
+
           $actualSetupHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash.ToLowerInvariant()
           $expectedSetupHash = (Get-Content -LiteralPath $hashFile -Raw).Trim().ToLowerInvariant()
           if ($actualSetupHash -ne $expectedSetupHash) { throw 'Setup SHA-256 mismatch before public promotion.' }
+
           $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -Depth 10
           if ($manifest.version -ne $version) { throw 'Incremental manifest version mismatch.' }
           if (@($manifest.components).Count -ne 4) { throw 'Expected four incremental components.' }
+
+          $publicRepo = 'AghaJ0n/MobileConnector-Releases'
+          $currentPrefix = "https://github.com/$publicRepo/releases/download/v$version/"
+          $approvedPrefix = "https://github.com/$publicRepo/releases/download/v"
+          $baselineStable = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json' -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          $baselineManifest = $null
+          if ($baselineStable.version -ne $version -and -not [string]::IsNullOrWhiteSpace([string]$baselineStable.incrementalManifestUrl)) {
+            $baselineManifest = Invoke-RestMethod -Uri ([string]$baselineStable.incrementalManifestUrl) -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          }
+
           foreach ($component in @($manifest.components)) {
-            $assetName = [IO.Path]::GetFileName([string]$component.packageUrl)
-            $assetPath = Join-Path 'publish' $assetName
-            if (-not (Test-Path $assetPath -PathType Leaf)) { throw "Component package missing: $assetName" }
-            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $assetPath).Hash.ToLowerInvariant()
+            $id = [string]$component.id
+            $url = [string]$component.packageUrl
             $expected = ([string]$component.packageSha256).ToLowerInvariant()
-            if ($actual -ne $expected) { throw "Component SHA-256 mismatch: $($component.id)" }
+            if ([string]$component.contentHash -notmatch '^[0-9a-f]{64}$' -or $expected -notmatch '^[0-9a-f]{64}$') {
+              throw "Invalid component hash metadata: $id"
+            }
+            if (-not $url.StartsWith($approvedPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+              throw "Component package URL is outside the approved public release repository: $id"
+            }
+
+            if ($url.StartsWith($currentPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+              $assetName = [IO.Path]::GetFileName($url)
+              $assetPath = Join-Path 'publish' $assetName
+              if (-not (Test-Path $assetPath -PathType Leaf)) { throw "Current-version component package missing: $assetName" }
+              $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $assetPath).Hash.ToLowerInvariant()
+              if ($actual -ne $expected) { throw "Component SHA-256 mismatch: $id" }
+            }
+            else {
+              if ($null -eq $baselineManifest) { throw "Reused component has no public baseline to validate against: $id" }
+              $old = @($baselineManifest.components | Where-Object id -eq $id)
+              if ($old.Count -ne 1) { throw "Reused component missing from baseline: $id" }
+              foreach ($field in @('contentHash','packageUrl','packageSha256','size')) {
+                if ([string]$component.$field -ne [string]$old[0].$field) { throw "Reused component metadata mismatch: $id/$field" }
+              }
+              Write-Host "Reusing public component without re-upload: $id"
+            }
           }
           "setup_sha=$actualSetupHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
@@ -103,7 +134,7 @@ jobs:
             version = $version
             downloadUrl = "https://github.com/$publicRepo/releases/download/$tag/MobileConnector-Setup-v$version.exe"
             sha256 = '${{ steps.verify.outputs.setup_sha }}'
-            notes = 'Visible update progress, integrity verification, rollback messaging, and component-based incremental updates. Driver Bank v1.6.0.'
+            notes = 'Visible update progress, verified component-based incremental updates, integrity checks, and rollback support. Driver Bank v1.6.0.'
             incrementalManifestUrl = "https://github.com/$publicRepo/releases/download/$tag/MobileConnector-UpdateManifest-v$version.json"
           }
           $stable | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath 'public-repo\stable.json' -Encoding utf8
@@ -116,7 +147,7 @@ jobs:
           tag_name: v${{ steps.resolve.outputs.version }}
           target_commitish: main
           name: MobileConnector ${{ steps.resolve.outputs.version }} — Stable
-          body: Verified CI build published to the MobileConnector public update channel. Driver Bank v1.6.0.
+          body: Verified CI build published to the MobileConnector public update channel. Unchanged components may be reused from the previous public release. Driver Bank v1.6.0.
           prerelease: false
           make_latest: true
           overwrite_files: true
@@ -145,13 +176,15 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.resolve.outputs.version }}'
           $expectedHash = '${{ steps.verify.outputs.setup_sha }}'
-          $stable = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json'
+          $stable = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json' -Headers @{ 'User-Agent'='MobileConnector-CI' }
           if ($stable.version -ne $version) { throw 'Public stable.json version verification failed.' }
           if ($stable.sha256 -ne $expectedHash) { throw 'Public stable.json SHA-256 verification failed.' }
-          if ([string]::IsNullOrWhiteSpace($stable.incrementalManifestUrl)) { throw 'Public incremental manifest URL is missing.' }
+          if ([string]::IsNullOrWhiteSpace([string]$stable.incrementalManifestUrl)) { throw 'Public incremental manifest URL is missing.' }
           $release = Invoke-RestMethod -Uri "https://api.github.com/repos/AghaJ0n/MobileConnector-Releases/releases/tags/v$version" -Headers @{ 'User-Agent'='MobileConnector-CI' }
           $setupName = "MobileConnector-Setup-v$version.exe"
           $manifestName = "MobileConnector-UpdateManifest-v$version.json"
           if (-not (@($release.assets | Where-Object name -eq $setupName))) { throw 'Public Setup asset is missing.' }
           if (-not (@($release.assets | Where-Object name -eq $manifestName))) { throw 'Public incremental manifest asset is missing.' }
+          $manifest = Invoke-RestMethod -Uri ([string]$stable.incrementalManifestUrl) -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          if ($manifest.version -ne $version -or @($manifest.components).Count -ne 4) { throw 'Public incremental manifest verification failed.' }
           Write-Host "Public update channel is live on MobileConnector $version" -ForegroundColor Green
