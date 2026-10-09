@@ -16,7 +16,7 @@ $Assets = Join-Path $Root 'Source\MobileConnector\Assets\scrcpy'
 $BuildRoot = Join-Path $Root '.first-run'
 $DownloadDir = Join-Path $BuildRoot 'downloads'
 $Out = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) { Join-Path $Root 'App' } else { [IO.Path]::GetFullPath($OutputDirectory) }
-$AppVersion = '4.8.3'
+$AppVersion = '4.8.10'
 $ScrcpyVersion = '4.1'
 $ScrcpyUrl = 'https://github.com/Genymobile/scrcpy/releases/download/v4.1/scrcpy-win64-v4.1.zip'
 $ScrcpySha256 = '5b12172b3264b2889f4583ee64752ce832e29bc8b1089dca81093459697165db'
@@ -32,7 +32,6 @@ function Get-DotnetExecutable {
     $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
     if ($pf86) { $candidates.Add((Join-Path $pf86 'dotnet\dotnet.exe')) }
 
-    # Portable SDKs placed near the project are supported without any machine-specific path.
     $probe = $Root
     for ($i = 0; $i -lt 6 -and $probe; $i++) {
         $candidates.Add((Join-Path $probe 'Tools\dotnet\dotnet.exe'))
@@ -110,8 +109,8 @@ if (Test-Path $Out) {
     New-Item -ItemType Directory -Force -Path $Out | Out-Null
 }
 
-# The project has no third-party NuGet dependencies. Ignore unreachable package feeds/audit
-# so a broken NuGet source does not stall a normal framework-dependent first launch.
+# Keep the publish multi-file and self-contained. The .NET runtime and scrcpy are
+# separate components so normal application updates only need the small app core.
 $restoreArgs = @('restore', $Project, '-r', 'win-x64', '--ignore-failed-sources', '-p:NuGetAudit=false', '-p:RestoreIgnoreFailedSources=true')
 if ($SelfContained) { $restoreArgs += '-p:SelfContained=true' }
 & $dotnet @restoreArgs
@@ -123,8 +122,7 @@ $publishArgs = @(
     '-r', 'win-x64',
     '--no-restore',
     '-o', $Out,
-    '-p:PublishSingleFile=true',
-    '-p:IncludeNativeLibrariesForSelfExtract=true',
+    '-p:PublishSingleFile=false',
     '-p:DebugType=None',
     '-p:DebugSymbols=false',
     '-p:PublishReadyToRun=false'
@@ -141,7 +139,13 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXIT
 $exe = Join-Path $Out 'MobileConnector.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Expected output not found: $exe" }
 
-# A version-specific marker prevents the one-click launcher from accidentally running
-# an older App\MobileConnector.exe after the package has been upgraded in-place.
+# scrcpy/ADB is deliberately external from 4.8.10 onward. This keeps the core app
+# small enough for incremental updates while the large, unchanged runtime is reused.
+$scrcpyOut = Join-Path $Out 'scrcpy'
+if (Test-Path $scrcpyOut) { Remove-Item -Recurse -Force $scrcpyOut }
+New-Item -ItemType Directory -Force -Path $scrcpyOut | Out-Null
+Copy-Item -Path (Join-Path $Assets '*') -Destination $scrcpyOut -Recurse -Force
+if (-not (Test-ScrcpyRuntime $scrcpyOut)) { throw 'Published scrcpy runtime is incomplete.' }
+
 Get-ChildItem -LiteralPath $Out -Filter '.ready-*' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 "ready $AppVersion $(Get-Date -Format o)" | Set-Content -LiteralPath (Join-Path $Out ".ready-$AppVersion") -Encoding ASCII

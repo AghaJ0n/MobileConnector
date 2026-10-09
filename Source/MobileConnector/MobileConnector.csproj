@@ -11,18 +11,13 @@
     <Description>Simple and smart Android-to-Windows connection.</Description>
     <RootNamespace>MRR.MobileConnector</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>4.8.9</Version>
+    <Version>4.8.10</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon>AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="AppIcon.ico">
       <LogicalName>MRR.MobileConnector.AppIcon.ico</LogicalName>
-    </EmbeddedResource>
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="Assets\scrcpy\**\*" Exclude="Assets\scrcpy\README.txt">
-      <LogicalName>MRR.Scrcpy/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 </Project>

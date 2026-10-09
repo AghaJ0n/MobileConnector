@@ -9,6 +9,7 @@ on:
       - '.github/workflows/installer.yml'
       - 'Build-Once.ps1'
       - 'Build-Release.ps1'
+      - 'Build-IncrementalPackages.ps1'
       - 'Source/**'
       - 'MobileConnector.ico'
   workflow_dispatch:
@@ -18,7 +19,7 @@ permissions:
 
 jobs:
   build-installer:
-    name: Windows installer - MobileConnector 4.8.9 Smart Connect + Driver Bank v1.6.0
+    name: Windows installer - MobileConnector 4.8.10 Smart Connect + Driver Bank v1.6.0
     runs-on: windows-latest
 
     steps:
@@ -38,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $bankDest = 'Release\MobileConnector-v4.8.9-win-x64-portable\DriverBank'
+          $bankDest = 'Release\MobileConnector-v4.8.10-win-x64-portable\DriverBank'
           New-Item -ItemType Directory -Force -Path $bankDest | Out-Null
 
           .\DriverBank\Build-DetectionCatalog.ps1 -OutputPath (Join-Path $bankDest 'detection-catalog.json')
@@ -81,11 +82,36 @@ jobs:
           if ($samsung.download.installMode -ne 'silent-exe') { throw 'Samsung must use silent broker install.' }
           Write-Host "Driver Bank ready: version=$($catalog.bankVersion), exact IDs=$($catalog.exactMatchCount), vendors=$($catalog.vendorFallbackCount)"
 
+      - name: Build incremental update components
+        shell: pwsh
+        run: .\Build-IncrementalPackages.ps1 -Version '4.8.10'
+
+      - name: Verify incremental update metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifestPath = 'IncrementalOutput\MobileConnector-UpdateManifest-v4.8.10.json'
+          $statePath = 'Release\MobileConnector-v4.8.10-win-x64-portable\components.json'
+          if (-not (Test-Path $manifestPath -PathType Leaf)) { throw 'Incremental manifest missing.' }
+          if (-not (Test-Path $statePath -PathType Leaf)) { throw 'Installed component state missing.' }
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json -Depth 10
+          $state = Get-Content $statePath -Raw | ConvertFrom-Json -Depth 10
+          if ($manifest.version -ne '4.8.10' -or $state.version -ne '4.8.10') { throw 'Incremental version mismatch.' }
+          if (@($manifest.components).Count -ne 4) { throw 'Expected four incremental components.' }
+          foreach ($id in @('core','runtime','scrcpy','driverbank')) {
+            $c = @($manifest.components | Where-Object id -eq $id)
+            if ($c.Count -ne 1) { throw "Component missing or duplicated: $id" }
+            if ($c[0].contentHash -notmatch '^[0-9a-f]{64}$') { throw "Invalid content hash: $id" }
+            if ($c[0].packageSha256 -notmatch '^[0-9a-f]{64}$') { throw "Invalid package hash: $id" }
+            if (-not (Test-Path (Join-Path 'IncrementalOutput' ([IO.Path]::GetFileName($c[0].packageUrl))) -PathType Leaf)) { throw "Package asset missing: $id" }
+          }
+          Write-Host 'Incremental manifest and component state verified.'
+
       - name: Smoke-test Driver Broker service
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = (Resolve-Path 'Release\MobileConnector-v4.8.9-win-x64-portable\MobileConnector.exe').Path
+          $exe = (Resolve-Path 'Release\MobileConnector-v4.8.10-win-x64-portable\MobileConnector.exe').Path
           try {
             $p = Start-Process -FilePath $exe -ArgumentList '--install-driver-broker' -PassThru -Wait
             if ($p.ExitCode -ne 0) { throw "Broker install command failed: $($p.ExitCode)" }
@@ -122,24 +148,30 @@ jobs:
       - name: Verify installer
         shell: pwsh
         run: |
-          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.9.exe'
+          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.10.exe'
           if (-not (Test-Path $setup -PathType Leaf)) { throw "Installer not found: $setup" }
           $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLowerInvariant()
-          $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.9.exe.sha256.txt' -Encoding ASCII
+          $hash | Set-Content 'InstallerOutput\MobileConnector-Setup-v4.8.10.exe.sha256.txt' -Encoding ASCII
           Write-Host "Installer SHA-256: $hash"
 
-      - name: Publish verified Setup as prerelease asset
+      - name: Publish verified Setup and incremental packages as prerelease assets
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = "v4.8.9-test-$env:GITHUB_RUN_NUMBER"
-          $setup = 'InstallerOutput\MobileConnector-Setup-v4.8.9.exe'
-          $hashFile = 'InstallerOutput\MobileConnector-Setup-v4.8.9.exe.sha256.txt'
-          gh release create $tag $setup $hashFile `
+          $tag = "v4.8.10-test-$env:GITHUB_RUN_NUMBER"
+          $setup = (Resolve-Path 'InstallerOutput\MobileConnector-Setup-v4.8.10.exe').Path
+          $hashFile = (Resolve-Path 'InstallerOutput\MobileConnector-Setup-v4.8.10.exe.sha256.txt').Path
+          $assets = @($setup, $hashFile) + @(
+            Get-ChildItem 'IncrementalOutput' -File |
+              Where-Object { $_.Name -notlike 'stage-*' } |
+              Select-Object -ExpandProperty FullName
+          )
+          & gh release create $tag @assets `
             --repo $env:GITHUB_REPOSITORY `
             --target $env:GITHUB_SHA `
-            --title 'MobileConnector 4.8.9 — Smart Connect (Test)' `
-            --notes 'Multi-device Wi-Fi selection plus GitHub updater client. Driver Bank v1.6.0.' `
+            --title 'MobileConnector 4.8.10 — Smart Connect (Test)' `
+            --notes 'Candidate for physical-device testing. Adds component-based incremental updates and externalizes .NET/scrcpy runtime components. Driver Bank v1.6.0.' `
             --prerelease
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
