@@ -20,4 +20,7 @@
       <LogicalName>MRR.MobileConnector.AppIcon.ico</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Apply-MobileConnectorUpdate.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
