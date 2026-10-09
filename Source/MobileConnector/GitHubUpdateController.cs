@@ -69,7 +69,7 @@ internal sealed class GitHubUpdateController : IDisposable
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
 
-            TableLayoutPanel.SetColumn(advanced, 3);
+            footer.SetColumn(advanced, 3);
 
             _updateLink = new LinkLabel
             {
