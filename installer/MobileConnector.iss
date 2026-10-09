@@ -1,6 +1,6 @@
 #define MyAppName "MobileConnector"
 #define MyAppDisplayName "MobileConnector — Smart Connect"
-#define MyAppVersion "4.8.9"
+#define MyAppVersion "4.8.10"
 #define MyAppPublisher "AghaJ0n"
 #define MyAppExeName "MobileConnector.exe"
 
@@ -28,7 +28,7 @@ VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppDisplayName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppDisplayName} Setup with Driver Bank and Driver Broker
+VersionInfoDescription={#MyAppDisplayName} Setup with incremental-update components and Driver Bank
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

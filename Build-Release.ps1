@@ -3,7 +3,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.9'
+$Version = '4.8.10'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
@@ -14,17 +14,16 @@ New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
 
 & (Join-Path $Root 'Build-Once.ps1') -SelfContained -OutputDirectory $ReleaseDir
 if ($LASTEXITCODE -ne 0) { throw "Portable publish failed with exit code $LASTEXITCODE" }
+if (-not (Test-Path (Join-Path $ReleaseDir 'MobileConnector.exe') -PathType Leaf)) { throw 'Portable executable was not produced.' }
+if (-not (Test-Path (Join-Path $ReleaseDir 'scrcpy\scrcpy.exe') -PathType Leaf)) { throw 'External scrcpy component was not produced.' }
 
-Get-ChildItem -LiteralPath $ReleaseDir -Filter '.ready-*' -File -Force -ErrorAction SilentlyContinue | Remove-Item -Force
 $exe = Join-Path $ReleaseDir 'MobileConnector.exe'
-if (-not (Test-Path $exe -PathType Leaf)) { throw 'Portable executable was not produced.' }
-
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
 @"
 MobileConnector $Version — Smart Connect - Windows x64 Portable
 
-این خروجی self-contained است و برای اجرای عادی به .NET SDK یا Build Script نیاز ندارد.
-scrcpy/ADB داخل خود برنامه Embed شده و در اولین اجرای برنامه در Cache محلی استخراج می‌شود.
+این خروجی self-contained است و برای اجرای عادی به .NET SDK نیاز ندارد.
+از نسخه 4.8.10، هسته برنامه، Runtime دات‌نت و scrcpy/ADB به اجزای جدا تقسیم شده‌اند تا به‌روزرسانی‌های بعدی فقط بخش تغییرکرده را دانلود کنند.
 
 SHA-256 MobileConnector.exe:
 $hash

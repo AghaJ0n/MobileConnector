@@ -37,8 +37,6 @@ internal sealed class ToolRuntime
         };
         if (required.Any(file => !File.Exists(Path.Combine(path, file)))) return false;
 
-        // Official Windows scrcpy packages are dynamically linked to FFmpeg.
-        // Major DLL numbers may change between releases, so validate by pattern.
         string[] dllFamilies = { "SDL*.dll", "avcodec-*.dll", "avformat-*.dll", "avutil-*.dll", "swresample-*.dll" };
         return dllFamilies.All(pattern => Directory.EnumerateFiles(path, pattern, SearchOption.TopDirectoryOnly).Any());
     }
@@ -61,6 +59,12 @@ internal sealed class ToolRuntime
     {
         if (_manualDirectory != null && HasTools(_manualDirectory)) return new(_manualDirectory);
 
+        // 4.8.10+ ships scrcpy as an external, versioned component so it is not
+        // downloaded again when only the MobileConnector application core changes.
+        string nextToExe = Path.Combine(AppContext.BaseDirectory, "scrcpy");
+        if (HasTools(nextToExe)) return new(nextToExe);
+
+        // Keep compatibility with older/experimental builds that embedded scrcpy.
         try
         {
             Assembly assembly = Assembly.GetExecutingAssembly();
@@ -115,13 +119,9 @@ internal sealed class ToolRuntime
                 AppDialogKind.Warning);
         }
 
-        // Useful for running the source solution BEFORE adding the official files to Assets/scrcpy.
-        string nextToExe = Path.Combine(AppContext.BaseDirectory, "scrcpy");
-        if (HasTools(nextToExe)) return new(nextToExe);
-
         AppDialog.Show(owner,
             "ابزار اتصال پیدا نشد",
-            "Runtime کامل scrcpy داخل این Build نیست. پوشه کامل و رسمی scrcpy را انتخاب کن؛ فقط وجود adb.exe و scrcpy.exe کافی نیست.",
+            "پوشه scrcpy کنار برنامه کامل نیست. پوشه کامل و رسمی scrcpy را انتخاب کن؛ فایل‌های ADB، scrcpy-server و DLLهای لازم باید موجود باشند.",
             AppDialogKind.Information,
             "انتخاب پوشه");
 
