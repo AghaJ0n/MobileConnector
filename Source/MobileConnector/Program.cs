@@ -30,11 +30,11 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         var main = new SmartConnectVisualForm
         {
-            Text = "MobileConnector 4.8.10 — Smart Connect"
+            Text = "MobileConnector 4.8.11 — Smart Connect"
         };
         SmartConnectWifiFlowV489.Attach(main);
         SettingsBehaviorLayoutFix.Attach(main);
-        GitHubUpdateController.Attach(main);
+        GitHubUpdateControllerV4811.Attach(main);
         Application.Run(main);
     }
 }
