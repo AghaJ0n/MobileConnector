@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '4.8.12'
+    [string]$Version = '4.8.12',
+    [string]$BaselineManifestPath,
+    [string[]]$ChangedComponents = @('core','runtime','scrcpy','driverbank')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,10 +10,24 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ReleaseDir = Join-Path $Root "Release\MobileConnector-v$Version-win-x64-portable"
 $OutDir = Join-Path $Root 'IncrementalOutput'
 $PublicBase = "https://github.com/AghaJ0n/MobileConnector-Releases/releases/download/v$Version"
+$AllowedIds = @('core','runtime','scrcpy','driverbank')
 
 if (-not (Test-Path $ReleaseDir -PathType Container)) { throw "Release directory not found: $ReleaseDir" }
 if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+foreach ($id in $ChangedComponents) {
+    if ($id -notin $AllowedIds) { throw "Unknown changed component: $id" }
+}
+$needsBaseline = @($AllowedIds | Where-Object { $_ -notin $ChangedComponents }).Count -gt 0
+$baseline = $null
+if ($needsBaseline) {
+    if ([string]::IsNullOrWhiteSpace($BaselineManifestPath) -or -not (Test-Path $BaselineManifestPath -PathType Leaf)) {
+        throw 'A baseline manifest is required when unchanged components are reused.'
+    }
+    $baseline = Get-Content -LiteralPath $BaselineManifestPath -Raw | ConvertFrom-Json -Depth 10
+    if (@($baseline.components).Count -lt 4) { throw 'Baseline manifest is incomplete.' }
+}
 
 $coreNames = @(
     'MobileConnector.exe',
@@ -76,6 +92,30 @@ function New-ComponentPackage(
         packageSha256 = $packageHash
         size = $size
         asset = $AssetName
+        reused = $false
+    }
+}
+
+function Get-ReusedComponent([string]$Id) {
+    $component = @($baseline.components | Where-Object id -eq $Id)
+    if ($component.Count -ne 1) { throw "Baseline component missing or duplicated: $Id" }
+    $c = $component[0]
+    $contentHash = ([string]$c.contentHash).ToLowerInvariant()
+    $packageHash = ([string]$c.packageSha256).ToLowerInvariant()
+    $packageUrl = [string]$c.packageUrl
+    if ($contentHash -notmatch '^[0-9a-f]{64}$') { throw "Baseline content hash invalid: $Id" }
+    if ($packageHash -notmatch '^[0-9a-f]{64}$') { throw "Baseline package hash invalid: $Id" }
+    if ($packageUrl -notmatch '^https://github\.com/AghaJ0n/MobileConnector-Releases/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/') {
+        throw "Baseline package URL is not approved: $Id"
+    }
+    return [pscustomobject]@{
+        id = $Id
+        contentHash = $contentHash
+        packageUrl = $packageUrl
+        packageSha256 = $packageHash
+        size = [int64]$c.size
+        asset = $null
+        reused = $true
     }
 }
 
@@ -93,11 +133,21 @@ $runtimeFiles = @($allFiles | Where-Object {
     (-not $rel.StartsWith('.ready-', [StringComparison]::OrdinalIgnoreCase))
 })
 
+$definitions = @(
+    [pscustomobject]@{ id='core';       files=$coreFiles;    asset="MobileConnector-Core-v$Version.zip" },
+    [pscustomobject]@{ id='runtime';    files=$runtimeFiles; asset='MobileConnector-DotNetRuntime-win-x64.zip' },
+    [pscustomobject]@{ id='scrcpy';     files=$scrcpyFiles;  asset='MobileConnector-Scrcpy-v4.1.zip' },
+    [pscustomobject]@{ id='driverbank'; files=$driverFiles;  asset='MobileConnector-DriverBank-v1.6.0.zip' }
+)
+
 $components = @(
-    New-ComponentPackage 'core' $coreFiles "MobileConnector-Core-v$Version.zip"
-    New-ComponentPackage 'runtime' $runtimeFiles 'MobileConnector-DotNetRuntime-win-x64.zip'
-    New-ComponentPackage 'scrcpy' $scrcpyFiles 'MobileConnector-Scrcpy-v4.1.zip'
-    New-ComponentPackage 'driverbank' $driverFiles 'MobileConnector-DriverBank-v1.6.0.zip'
+    foreach ($definition in $definitions) {
+        if ($definition.id -in $ChangedComponents) {
+            New-ComponentPackage $definition.id $definition.files $definition.asset
+        } else {
+            Get-ReusedComponent $definition.id
+        }
+    }
 )
 
 $manifest = [ordered]@{
@@ -127,6 +177,10 @@ $state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $ReleaseD
 
 Write-Host "Incremental packages ready for MobileConnector $Version" -ForegroundColor Green
 foreach ($component in $components) {
-    Write-Host ("  {0,-10} {1,8:N1} MB  content={2}" -f $component.id, ($component.size / 1MB), $component.contentHash.Substring(0,12))
+    if ($component.reused) {
+        Write-Host ("  {0,-10} REUSE        content={1}" -f $component.id, $component.contentHash.Substring(0,12))
+    } else {
+        Write-Host ("  {0,-10} {1,8:N1} MB  content={2}" -f $component.id, ($component.size / 1MB), $component.contentHash.Substring(0,12))
+    }
 }
 Write-Host "Manifest: $manifestPath"
