@@ -505,23 +505,31 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
         response.EnsureSuccessStatusCode();
         long? total = response.Content.Headers.ContentLength;
 
-        await using Stream source = await response.Content.ReadAsStreamAsync(token);
-        await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, true);
-        byte[] buffer = new byte[131072];
-        long received = 0;
-
-        while (true)
+        // The download streams MUST be closed before SHA verification. In 4.8.11/4.8.12
+        // the FileStream was still open with FileShare.None when ShaAsync reopened the same
+        // path, causing Windows to report "being used by another process".
+        await using (Stream source = await response.Content.ReadAsStreamAsync(token))
         {
-            int read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), token);
-            if (read == 0) break;
-            await target.WriteAsync(buffer.AsMemory(0, read), token);
-            received += read;
-            onProgress(received, total);
+            await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, true))
+            {
+                byte[] buffer = new byte[131072];
+                long received = 0;
+
+                while (true)
+                {
+                    int read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), token);
+                    if (read == 0) break;
+                    await target.WriteAsync(buffer.AsMemory(0, read), token);
+                    received += read;
+                    onProgress(received, total);
+                }
+
+                await target.FlushAsync(token);
+            }
         }
 
-        await target.FlushAsync(token);
         onVerifying();
-        string actual = await ShaAsync(path, token);
+        string actual = await ShaWithRetryAsync(path, token);
         if (!actual.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
         {
             TryDelete(path);
@@ -660,10 +668,18 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
     private static string Notes(string? notes) =>
         string.IsNullOrWhiteSpace(notes) ? string.Empty : "\n\n" + notes;
 
-    private static string Friendly(string? message) =>
-        string.IsNullOrWhiteSpace(message)
-            ? "جزئیات بیشتری دریافت نشد."
-            : message.Replace("\r", " ").Replace("\n", " ").Trim();
+    private static string Friendly(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return "جزئیات بیشتری دریافت نشد.";
+
+        string clean = message.Replace("\r", " ").Replace("\n", " ").Trim();
+        if (clean.Contains("being used by another process", StringComparison.OrdinalIgnoreCase) ||
+            clean.Contains("cannot access the file", StringComparison.OrdinalIgnoreCase))
+            return "فایل به‌روزرسانی موقتاً توسط Windows یا یک برنامه دیگر درگیر است. چند لحظه بعد دوباره تلاش کنید؛ نسخه فعلی تغییری نکرده است.";
+
+        return clean;
+    }
 
     private static string FormatBytes(long bytes)
     {
@@ -697,6 +713,32 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
         try { if (Directory.Exists(path)) Directory.Delete(path, true); } catch { }
     }
 
+    private static async Task<string> ShaWithRetryAsync(string path, CancellationToken token)
+    {
+        int[] delaysMs = { 0, 150, 300, 600, 1000, 1500 };
+        Exception? last = null;
+
+        foreach (int delay in delaysMs)
+        {
+            token.ThrowIfCancellationRequested();
+            if (delay > 0) await Task.Delay(delay, token);
+            try
+            {
+                return await ShaAsync(path, token);
+            }
+            catch (IOException ex)
+            {
+                last = ex;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                last = ex;
+            }
+        }
+
+        throw new IOException("فایل دانلودشده بعد از چند تلاش هنوز توسط Windows یا یک برنامه دیگر درگیر است.", last);
+    }
+
     private static async Task<string> ShaAsync(string path, CancellationToken token)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, true);
@@ -707,7 +749,7 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("MobileConnector-Updater/3.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("MobileConnector-Updater/3.1");
         return client;
     }
 
