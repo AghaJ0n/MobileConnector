@@ -1,6 +1,13 @@
 name: Public Release Publisher
 
 on:
+  workflow_run:
+    workflows: ["Installer"]
+    types: [completed]
+  push:
+    branches: [stable-driver-setup]
+    paths:
+      - '.github/workflows/public-release-publisher.yml'
   workflow_dispatch:
 
 permissions:
@@ -8,8 +15,75 @@ permissions:
 
 jobs:
   publish-public:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'stable-driver-setup')
     runs-on: windows-latest
+
     steps:
+      - name: Resolve verified private release
+        id: resolve
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_run') {
+            $runNumber = '${{ github.event.workflow_run.run_number }}'
+            $headSha = '${{ github.event.workflow_run.head_sha }}'
+            $releases = & gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
+            $release = @($releases | Where-Object {
+              $_.tag_name -match "-test-$runNumber$" -and $_.target_commitish -eq $headSha
+            }) | Select-Object -First 1
+            if (-not $release) { throw "Verified private prerelease for Installer run $runNumber was not found." }
+            $sourceTag = [string]$release.tag_name
+          }
+          else {
+            $sourceTag = 'v4.8.11-test-70'
+          }
+          if ($sourceTag -notmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+)-test-[0-9]+$') { throw "Unexpected source tag: $sourceTag" }
+          $version = $Matches['version']
+          "source_tag=$sourceTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Download verified assets from private release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path 'publish' | Out-Null
+          & gh release download '${{ steps.resolve.outputs.source_tag }}' --repo $env:GITHUB_REPOSITORY --dir 'publish'
+          if ($LASTEXITCODE -ne 0) { throw "Private release download failed: $LASTEXITCODE" }
+
+      - name: Verify release assets before promotion
+        id: verify
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.resolve.outputs.version }}'
+          $setup = "publish\MobileConnector-Setup-v$version.exe"
+          $hashFile = "$setup.sha256.txt"
+          $manifestPath = "publish\MobileConnector-UpdateManifest-v$version.json"
+          if (-not (Test-Path $setup -PathType Leaf)) { throw "Setup missing: $setup" }
+          if (-not (Test-Path $hashFile -PathType Leaf)) { throw "Setup hash file missing: $hashFile" }
+          if (-not (Test-Path $manifestPath -PathType Leaf)) { throw "Incremental manifest missing: $manifestPath" }
+          $actualSetupHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash.ToLowerInvariant()
+          $expectedSetupHash = (Get-Content -LiteralPath $hashFile -Raw).Trim().ToLowerInvariant()
+          if ($actualSetupHash -ne $expectedSetupHash) { throw 'Setup SHA-256 mismatch before public promotion.' }
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -Depth 10
+          if ($manifest.version -ne $version) { throw 'Incremental manifest version mismatch.' }
+          if (@($manifest.components).Count -ne 4) { throw 'Expected four incremental components.' }
+          foreach ($component in @($manifest.components)) {
+            $assetName = [IO.Path]::GetFileName([string]$component.packageUrl)
+            $assetPath = Join-Path 'publish' $assetName
+            if (-not (Test-Path $assetPath -PathType Leaf)) { throw "Component package missing: $assetName" }
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $assetPath).Hash.ToLowerInvariant()
+            $expected = ([string]$component.packageSha256).ToLowerInvariant()
+            if ($actual -ne $expected) { throw "Component SHA-256 mismatch: $($component.id)" }
+          }
+          "setup_sha=$actualSetupHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Checkout public release repository
         uses: actions/checkout@v4
         with:
