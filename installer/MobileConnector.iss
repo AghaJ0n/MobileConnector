@@ -1,6 +1,6 @@
 #define MyAppName "MobileConnector"
 #define MyAppDisplayName "MobileConnector — Smart Connect"
-#define MyAppVersion "4.8.8"
+#define MyAppVersion "4.8.9"
 #define MyAppPublisher "AghaJ0n"
 #define MyAppExeName "MobileConnector.exe"
 
