@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param()
 
-# 4.8.12 is a minimal core-only change used to validate the real incremental updater path.
+# 4.8.13 fixes the updater download-file lock found during the first real incremental update test.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.12'
+$Version = '4.8.13'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
@@ -26,7 +26,7 @@ MobileConnector $Version — Smart Connect - Windows x64 Portable
 این خروجی self-contained است و برای اجرای عادی به .NET SDK نیاز ندارد.
 از نسخه 4.8.10، هسته برنامه، Runtime دات‌نت و scrcpy/ADB به اجزای جدا تقسیم شده‌اند تا به‌روزرسانی‌های بعدی فقط بخش تغییرکرده را دانلود کنند.
 از نسخه 4.8.11، مراحل دانلود، بررسی صحت، نصب و پایان به‌روزرسانی به‌صورت واضح به کاربر نمایش داده می‌شوند.
-نسخه 4.8.12 عمداً یک تغییر کوچک در Core است تا مسیر واقعی آپدیت افزایشی روی 4.8.11 تست شود.
+نسخه 4.8.13 قفل موقت فایل دانلودشده را قبل از بررسی SHA-256 برطرف می‌کند و برای قفل‌های کوتاه Windows/Antivirus نیز Retry دارد.
 
 SHA-256 MobileConnector.exe:
 $hash
