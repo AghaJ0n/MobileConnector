@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param()
 
-# 4.8.11 release build includes visible staged updater progress and completion feedback.
+# 4.8.11 candidate verifies visible download, integrity-check, install, rollback, and completion feedback.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Version = '4.8.11'
