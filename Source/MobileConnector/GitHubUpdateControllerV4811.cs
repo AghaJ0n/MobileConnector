@@ -8,14 +8,11 @@ using System.Windows.Forms;
 
 namespace MRR.MobileConnector;
 
-/// <summary>
-/// 4.8.11 updater UX: keeps the user informed from download start through verification,
-/// hand-off, installation, restart, and final success/failure notification.
-/// </summary>
 internal sealed class GitHubUpdateControllerV4811 : IDisposable
 {
     private const string StableUrl = "https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json";
     private const string StateFileName = "components.json";
+    private const string ApplyScriptName = "Apply-MobileConnectorUpdate.ps1";
     private const string BrokerService = "MobileConnectorDriverBroker";
 
     private static readonly HashSet<string> AllowedIds = new(StringComparer.OrdinalIgnoreCase)
@@ -48,7 +45,6 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
     {
         InstallLink();
         ShowPostUpdateNotice();
-
         try
         {
             await Task.Delay(2500, _lifetime.Token);
@@ -80,7 +76,7 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
                 AppDialog.Show(
                     _form,
                     "به‌روزرسانی کامل نشد",
-                    $"نصب نسخه {version} کامل نشد و نسخه قبلی دوباره اجرا شد. فایل‌های قبلی تا حد ممکن بازگردانی شده‌اند.",
+                    $"نصب نسخه {version} کامل نشد. نسخه قبلی دوباره اجرا شده و فایل‌های قبلی تا حد ممکن بازگردانی شده‌اند.",
                     AppDialogKind.Warning,
                     "باشه");
                 return;
@@ -133,7 +129,8 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
         foreach (Control child in root.Controls)
         {
             yield return child;
-            foreach (Control nested in AllControls(child)) yield return nested;
+            foreach (Control nested in AllControls(child))
+                yield return nested;
         }
     }
 
@@ -174,7 +171,7 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
                 DialogResult answer = AppDialog.Show(
                     _form,
                     "آپدیت افزایشی آماده است",
-                    $"MobileConnector {stable.Version} آماده است.\nفقط {plan.Changed.Count} بخش تغییرکرده دانلود می‌شود ({FormatBytes(bytes)}).\nدر تمام مراحل، وضعیت دانلود، بررسی و نصب روی صفحه نمایش داده می‌شود." + Notes(stable.Notes),
+                    $"MobileConnector {stable.Version} آماده است.\nفقط {plan.Changed.Count} بخش تغییرکرده دانلود می‌شود ({FormatBytes(bytes)}).\nوضعیت دانلود، بررسی و نصب تا پایان روی صفحه نمایش داده می‌شود." + Notes(stable.Notes),
                     AppDialogKind.Information,
                     "دانلود و نصب",
                     "بعداً",
@@ -189,7 +186,7 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
             DialogResult full = AppDialog.Show(
                 _form,
                 "نسخه جدید آماده است",
-                $"MobileConnector {stable.Version} آماده است.\nبرای این ارتقا یک بار Setup کامل دانلود می‌شود. درصد دانلود، بررسی فایل و مرحله نصب به‌صورت واضح نمایش داده خواهد شد." + Notes(stable.Notes),
+                $"MobileConnector {stable.Version} آماده است.\nبرای این ارتقا یک بار Setup کامل دانلود می‌شود و وضعیت همه مراحل تا پایان نمایش داده خواهد شد." + Notes(stable.Notes),
                 AppDialogKind.Information,
                 "دانلود و نصب",
                 "بعداً",
@@ -313,13 +310,15 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
         try
         {
             using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
-            if (!doc.RootElement.TryGetProperty("components", out JsonElement node) || node.ValueKind != JsonValueKind.Object)
+            if (!doc.RootElement.TryGetProperty("components", out JsonElement node) ||
+                node.ValueKind != JsonValueKind.Object)
                 return null;
 
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (JsonProperty property in node.EnumerateObject())
             {
-                if (!AllowedIds.Contains(property.Name) || property.Value.ValueKind != JsonValueKind.String) continue;
+                if (!AllowedIds.Contains(property.Name) || property.Value.ValueKind != JsonValueKind.String)
+                    continue;
                 string? hash = property.Value.GetString();
                 if (!string.IsNullOrWhiteSpace(hash) && IsHash(hash))
                     result[property.Name] = hash.ToLowerInvariant();
@@ -344,35 +343,30 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
         Directory.CreateDirectory(payload);
         Directory.CreateDirectory(downloads);
 
-        bool cancelledByUser = false;
+        bool userCancelled = false;
         using var localCancel = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
         using var progress = new UpdateProgressWindow(_form.Icon, plan.Version);
         progress.CancelRequested += () =>
         {
-            cancelledByUser = true;
+            userCancelled = true;
             localCancel.Cancel();
         };
-
         progress.Show(_form);
         progress.SetPhase("آماده‌سازی به‌روزرسانی…", "در حال آماده کردن فهرست بخش‌های تغییرکرده.", true);
-        await Task.Delay(250, localCancel.Token);
-
-        long totalBytes = plan.Changed.Sum(x => Math.Max(0, x.Size));
-        long completedBytes = 0;
 
         try
         {
+            await Task.Delay(200, localCancel.Token);
+            long totalBytes = plan.Changed.Sum(x => Math.Max(0, x.Size));
+            long completedBytes = 0;
+
             foreach (UpdateComponent component in plan.Changed)
             {
                 string displayName = ComponentName(component.Id);
                 string zip = Path.Combine(downloads, component.Id + ".zip");
                 long baseBytes = completedBytes;
 
-                progress.SetPhase(
-                    "در حال دانلود به‌روزرسانی…",
-                    $"در حال دریافت {displayName}",
-                    false);
-
+                progress.SetPhase("در حال دانلود به‌روزرسانی…", $"در حال دریافت {displayName}", false);
                 await DownloadVerifiedAsync(
                     component.PackageUrl,
                     component.PackageSha256,
@@ -388,28 +382,25 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
                         true));
 
                 completedBytes += component.Size > 0 ? component.Size : new FileInfo(zip).Length;
-                progress.SetPhase(
-                    "در حال آماده‌سازی فایل‌ها…",
-                    $"در حال باز کردن بسته {displayName}",
-                    true);
+                progress.SetPhase("در حال آماده‌سازی فایل‌ها…", $"در حال باز کردن بسته {displayName}", true);
                 ExtractSafe(zip, payload);
             }
 
+            WriteState(payload, plan);
             progress.SetPhase(
                 "در حال آماده‌سازی نصب…",
-                "دانلود کامل شد. برنامه برای جایگزینی فایل‌ها چند لحظه بسته می‌شود.",
+                "دانلود کامل شد. MobileConnector چند لحظه بسته می‌شود و پنجره نصب ادامه مراحل را نشان می‌دهد.",
                 true);
             progress.DisableCancel();
-            WriteState(payload, plan);
             await Task.Delay(450, parentToken);
             progress.AllowClose();
             LaunchApplier(root, payload, plan.Version);
         }
-        catch (OperationCanceledException) when (cancelledByUser && !parentToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (userCancelled && !parentToken.IsCancellationRequested)
         {
+            TryDeleteDirectory(root);
             progress.AllowClose();
             progress.Close();
-            TryDeleteDirectory(root);
             AppDialog.Show(
                 _form,
                 "به‌روزرسانی لغو شد",
@@ -437,22 +428,22 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
         string final = Path.Combine(folder, $"MobileConnector-Setup-v{stable.Version}.exe");
         string temp = final + ".download";
 
-        bool cancelledByUser = false;
+        bool userCancelled = false;
         using var localCancel = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
         using var progress = new UpdateProgressWindow(_form.Icon, stable.Version);
         progress.CancelRequested += () =>
         {
-            cancelledByUser = true;
+            userCancelled = true;
             localCancel.Cancel();
         };
-
         progress.Show(_form);
-        progress.SetPhase("آماده‌سازی به‌روزرسانی…", "در حال آماده شدن برای دریافت Setup جدید.", true);
-        await Task.Delay(250, localCancel.Token);
 
         try
         {
+            progress.SetPhase("آماده‌سازی به‌روزرسانی…", "در حال آماده شدن برای دریافت Setup جدید.", true);
+            await Task.Delay(200, localCancel.Token);
             progress.SetPhase("در حال دانلود به‌روزرسانی…", "در حال دریافت Setup کامل", false);
+
             await DownloadVerifiedAsync(
                 stable.DownloadUrl,
                 stable.Sha256,
@@ -470,11 +461,11 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
                 "فایل تأیید شد. پنجره نصب MobileConnector تا پایان عملیات نمایش داده می‌شود.",
                 true);
             progress.DisableCancel();
-            await Task.Delay(500, parentToken);
+            await Task.Delay(450, parentToken);
             progress.AllowClose();
             LaunchSetup(final);
         }
-        catch (OperationCanceledException) when (cancelledByUser && !parentToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (userCancelled && !parentToken.IsCancellationRequested)
         {
             TryDelete(temp);
             progress.AllowClose();
@@ -552,13 +543,11 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
             string destination = Path.GetFullPath(Path.Combine(payload, relative));
             if (!destination.StartsWith(allowed, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("مسیر Update نامعتبر است.");
-
             if (string.IsNullOrEmpty(entry.Name))
             {
                 Directory.CreateDirectory(destination);
                 continue;
             }
-
             if (File.Exists(destination))
                 throw new InvalidDataException("دو component یک فایل مشترک دارند.");
 
@@ -581,8 +570,12 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
 
     private void LaunchApplier(string root, string payload, string targetVersion)
     {
-        string script = Path.Combine(root, "apply-update.ps1");
-        File.WriteAllText(script, ApplyScript, new UTF8Encoding(true));
+        string installedScript = Path.Combine(AppContext.BaseDirectory, ApplyScriptName);
+        if (!File.Exists(installedScript))
+            throw new FileNotFoundException("Update Host نصب‌شده پیدا نشد.", installedScript);
+
+        string script = Path.Combine(root, ApplyScriptName);
+        File.Copy(installedScript, script, true);
 
         var psi = new ProcessStartInfo
         {
@@ -621,7 +614,6 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
             Verb = "runas",
             WorkingDirectory = Path.GetDirectoryName(setup)!
         };
-
         if (Process.Start(psi) is null)
             throw new InvalidOperationException("اجرای Setup ممکن نشد.");
         _form.BeginInvoke(new Action(Application.Exit));
@@ -911,133 +903,4 @@ internal sealed class GitHubUpdateControllerV4811 : IDisposable
             base.OnFormClosing(e);
         }
     }
-
-    private const string ApplyScript = @"
-param(
-  [string]$AppDir,
-  [string]$PayloadDir,
-  [int]$SourcePid,
-  [string]$ServiceName,
-  [string]$TargetVersion
-)
-$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-[System.Windows.Forms.Application]::EnableVisualStyles()
-
-$form=New-Object System.Windows.Forms.Form
-$form.Text='MobileConnector | به‌روزرسانی'
-$form.StartPosition='CenterScreen'
-$form.ClientSize=New-Object System.Drawing.Size(610,220)
-$form.FormBorderStyle='FixedDialog'
-$form.MaximizeBox=$false
-$form.MinimizeBox=$false
-$form.ControlBox=$false
-$form.TopMost=$true
-$form.BackColor=[System.Drawing.Color]::White
-$form.RightToLeft='Yes'
-
-$title=New-Object System.Windows.Forms.Label
-$title.Location=New-Object System.Drawing.Point(28,20)
-$title.Size=New-Object System.Drawing.Size(554,38)
-$title.Font=New-Object System.Drawing.Font('Segoe UI',12,[System.Drawing.FontStyle]::Bold)
-$title.TextAlign='MiddleRight'
-
-$detail=New-Object System.Windows.Forms.Label
-$detail.Location=New-Object System.Drawing.Point(28,61)
-$detail.Size=New-Object System.Drawing.Size(554,48)
-$detail.Font=New-Object System.Drawing.Font('Segoe UI',9.5)
-$detail.TextAlign='MiddleRight'
-
-$bar=New-Object System.Windows.Forms.ProgressBar
-$bar.Location=New-Object System.Drawing.Point(28,121)
-$bar.Size=New-Object System.Drawing.Size(554,23)
-$bar.Minimum=0
-$bar.Maximum=100
-$bar.Style='Continuous'
-
-$status=New-Object System.Windows.Forms.Label
-$status.Location=New-Object System.Drawing.Point(28,153)
-$status.Size=New-Object System.Drawing.Size(554,34)
-$status.Font=New-Object System.Drawing.Font('Segoe UI',9)
-$status.TextAlign='MiddleRight'
-
-$form.Controls.AddRange(@($title,$detail,$bar,$status))
-$form.Show()
-
-function Pump(){[System.Windows.Forms.Application]::DoEvents()}
-function Stage([string]$t,[string]$d,[int]$v){$title.Text=$t;$detail.Text=$d;$bar.Style='Continuous';$bar.Value=[Math]::Max(0,[Math]::Min(100,$v));$status.Text="$v%";Pump}
-function Rel([string]$base,[string]$full){$b=[IO.Path]::GetFullPath($base).TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar;$f=[IO.Path]::GetFullPath($full);if(-not $f.StartsWith($b,[StringComparison]::OrdinalIgnoreCase)){throw 'Unsafe path'};return $f.Substring($b.Length)}
-function Wait-Source(){while(Get-Process -Id $SourcePid -ErrorAction SilentlyContinue){Pump;Start-Sleep -Milliseconds 120}}
-function Start-App([string]$flag){Start-Process -FilePath (Join-Path $AppDir 'MobileConnector.exe') -ArgumentList @($flag,$TargetVersion) -WorkingDirectory $AppDir}
-
-$root=Split-Path -Parent $PayloadDir
-$backup=Join-Path $root 'backup'
-New-Item -ItemType Directory -Force -Path $backup | Out-Null
-$created=New-Object System.Collections.Generic.List[string]
-
-try{
-  Stage 'در حال نصب به‌روزرسانی…' 'در حال بستن نسخه فعلی MobileConnector.' 8
-  Wait-Source
-
-  Stage 'در حال نصب به‌روزرسانی…' 'در حال آماده‌سازی سرویس درایور.' 20
-  try{$s=Get-Service -Name $ServiceName -ErrorAction Stop;if($s.Status -ne 'Stopped'){Stop-Service -Name $ServiceName -Force;$s.WaitForStatus('Stopped',[TimeSpan]::FromSeconds(15))}}catch{}
-
-  $files=@(Get-ChildItem -LiteralPath $PayloadDir -Recurse -File)
-  $count=[Math]::Max(1,$files.Count)
-  $index=0
-  foreach($file in $files){
-    $index++
-    $v=30+[int](50*$index/$count)
-    Stage 'در حال نصب به‌روزرسانی…' ("در حال جایگزینی فایل‌ها — {0} از {1}" -f $index,$files.Count) $v
-    $r=Rel $PayloadDir $file.FullName
-    $d=Join-Path $AppDir $r
-    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $d)|Out-Null
-    if(Test-Path -LiteralPath $d -PathType Leaf){
-      $b=Join-Path $backup $r
-      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $b)|Out-Null
-      Copy-Item -LiteralPath $d -Destination $b -Force
-    }else{$created.Add($d)}
-    Copy-Item -LiteralPath $file.FullName -Destination $d -Force
-    Pump
-  }
-
-  Stage 'در حال بررسی نهایی…' 'در حال بررسی فایل‌های اصلی و راه‌اندازی مجدد سرویس.' 90
-  if(-not (Test-Path -LiteralPath (Join-Path $AppDir 'MobileConnector.exe') -PathType Leaf)){throw 'MobileConnector.exe missing after update'}
-  if(-not (Test-Path -LiteralPath (Join-Path $AppDir 'components.json') -PathType Leaf)){throw 'components.json missing after update'}
-  try{Start-Service -Name $ServiceName -ErrorAction SilentlyContinue}catch{}
-
-  Stage 'به‌روزرسانی انجام شد' ("نسخه {0} نصب شد. MobileConnector دوباره اجرا می‌شود." -f $TargetVersion) 100
-  for($i=0;$i -lt 8;$i++){Pump;Start-Sleep -Milliseconds 100}
-  $form.Close()
-  Start-App '--update-complete'
-  exit 0
-}catch{
-  try{
-    $title.Text='به‌روزرسانی کامل نشد'
-    $detail.Text='در حال بازگردانی نسخه قبلی؛ برنامه را نبندید.'
-    $bar.Style='Marquee'
-    $status.Text='در حال بازیابی…'
-    Pump
-    Get-ChildItem -LiteralPath $backup -Recurse -File | ForEach-Object {
-      $r=Rel $backup $_.FullName
-      $d=Join-Path $AppDir $r
-      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $d)|Out-Null
-      Copy-Item -LiteralPath $_.FullName -Destination $d -Force
-      Pump
-    }
-    $created|ForEach-Object{Remove-Item -LiteralPath $_ -Force -ErrorAction SilentlyContinue}
-  }catch{}
-  try{Start-Service -Name $ServiceName -ErrorAction SilentlyContinue}catch{}
-  $title.Text='به‌روزرسانی انجام نشد'
-  $detail.Text='نسخه قبلی بازگردانی شد و دوباره اجرا می‌شود.'
-  $bar.Style='Continuous'
-  $bar.Value=100
-  $status.Text='بازگشت به نسخه قبلی'
-  for($i=0;$i -lt 10;$i++){Pump;Start-Sleep -Milliseconds 100}
-  $form.Close()
-  try{Start-App '--update-failed'}catch{[System.Windows.Forms.MessageBox]::Show('به‌روزرسانی انجام نشد. لطفاً MobileConnector را دوباره اجرا کنید.','MobileConnector')|Out-Null}
-  exit 1
-}
-";
 }
