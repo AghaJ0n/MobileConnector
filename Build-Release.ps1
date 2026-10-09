@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param()
 
-# 4.8.13 fixes the updater download-file lock found during the first real incremental update test.
+# 4.8.14 makes the running window/taskbar use the same embedded application icon as the EXE and Setup.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.13'
+$Version = '4.8.14'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
@@ -27,6 +27,7 @@ MobileConnector $Version — Smart Connect - Windows x64 Portable
 از نسخه 4.8.10، هسته برنامه، Runtime دات‌نت و scrcpy/ADB به اجزای جدا تقسیم شده‌اند تا به‌روزرسانی‌های بعدی فقط بخش تغییرکرده را دانلود کنند.
 از نسخه 4.8.11، مراحل دانلود، بررسی صحت، نصب و پایان به‌روزرسانی به‌صورت واضح به کاربر نمایش داده می‌شوند.
 نسخه 4.8.13 قفل موقت فایل دانلودشده را قبل از بررسی SHA-256 برطرف می‌کند و برای قفل‌های کوتاه Windows/Antivirus نیز Retry دارد.
+نسخه 4.8.14 آیکون پنجره و Taskbar را صریحاً از آیکون داخلی MobileConnector.exe می‌گیرد تا با EXE، Shortcut و Setup یکسان باشد.
 
 SHA-256 MobileConnector.exe:
 $hash
