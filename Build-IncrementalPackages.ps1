@@ -17,7 +17,8 @@ $coreNames = @(
     'MobileConnector.exe',
     'MobileConnector.dll',
     'MobileConnector.deps.json',
-    'MobileConnector.runtimeconfig.json'
+    'MobileConnector.runtimeconfig.json',
+    'Apply-MobileConnectorUpdate.ps1'
 )
 foreach ($name in $coreNames) {
     if (-not (Test-Path (Join-Path $ReleaseDir $name) -PathType Leaf)) { throw "Core file missing: $name" }
