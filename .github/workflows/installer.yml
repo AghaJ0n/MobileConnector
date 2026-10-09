@@ -248,3 +248,84 @@ jobs:
             --notes 'Core-only incremental update validation build. Runtime, scrcpy/ADB and Driver Bank are reused from 4.8.11. Driver Bank v1.6.0.' `
             --prerelease
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
+
+      - name: Checkout public release repository
+        uses: actions/checkout@v4
+        with:
+          repository: AghaJ0n/MobileConnector-Releases
+          token: ${{ secrets.PUBLIC_RELEASES_TOKEN }}
+          path: public-repo
+          fetch-depth: 1
+
+      - name: Prepare public stable metadata
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = "InstallerOutput\MobileConnector-Setup-v$env:APP_VERSION.exe"
+          $setupHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash.ToLowerInvariant()
+          $publicRepo = 'AghaJ0n/MobileConnector-Releases'
+          $tag = "v$env:APP_VERSION"
+          $stable = [ordered]@{
+            version = $env:APP_VERSION
+            downloadUrl = "https://github.com/$publicRepo/releases/download/$tag/MobileConnector-Setup-v$env:APP_VERSION.exe"
+            sha256 = $setupHash
+            notes = 'Core-only incremental update test with visible progress, integrity verification and rollback support. Driver Bank v1.6.0.'
+            incrementalManifestUrl = "https://github.com/$publicRepo/releases/download/$tag/MobileConnector-UpdateManifest-v$env:APP_VERSION.json"
+          }
+          $stable | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath 'public-repo\stable.json' -Encoding utf8
+
+      - name: Publish verified assets to public release
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: AghaJ0n/MobileConnector-Releases
+          token: ${{ secrets.PUBLIC_RELEASES_TOKEN }}
+          tag_name: v${{ env.APP_VERSION }}
+          target_commitish: main
+          name: MobileConnector ${{ env.APP_VERSION }} — Stable
+          body: Verified CI build. This release changes only the MobileConnector core; Runtime, scrcpy/ADB and Driver Bank are reused from v4.8.11.
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            InstallerOutput/MobileConnector-Setup-v${{ env.APP_VERSION }}.exe
+            InstallerOutput/MobileConnector-Setup-v${{ env.APP_VERSION }}.exe.sha256.txt
+            IncrementalOutput/MobileConnector-UpdateManifest-v${{ env.APP_VERSION }}.json
+            IncrementalOutput/MobileConnector-Core-v${{ env.APP_VERSION }}.zip
+
+      - name: Promote stable.json after public upload succeeds
+        shell: pwsh
+        working-directory: public-repo
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add stable.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'stable.json is already current.'
+            exit 0
+          }
+          git commit -m "release: promote MobileConnector $env:APP_VERSION to stable"
+          git push origin HEAD:main
+
+      - name: Verify public 4.8.12 update channel
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stable = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json' -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          if ($stable.version -ne $env:APP_VERSION) { throw "Public stable version mismatch: $($stable.version)" }
+          $setup = "InstallerOutput\MobileConnector-Setup-v$env:APP_VERSION.exe"
+          $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash.ToLowerInvariant()
+          if ($stable.sha256 -ne $expectedHash) { throw 'Public stable SHA-256 mismatch.' }
+          $manifest = Invoke-RestMethod -Uri ([string]$stable.incrementalManifestUrl) -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          if ($manifest.version -ne $env:APP_VERSION -or @($manifest.components).Count -ne 4) { throw 'Public incremental manifest verification failed.' }
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/AghaJ0n/MobileConnector-Releases/releases/tags/v$env:APP_VERSION" -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          foreach ($name in @(
+            "MobileConnector-Setup-v$env:APP_VERSION.exe",
+            "MobileConnector-UpdateManifest-v$env:APP_VERSION.json",
+            "MobileConnector-Core-v$env:APP_VERSION.zip"
+          )) {
+            if (-not (@($release.assets | Where-Object name -eq $name))) { throw "Public asset missing: $name" }
+          }
+          Write-Host "Public incremental update channel is live on MobileConnector $env:APP_VERSION" -ForegroundColor Green
