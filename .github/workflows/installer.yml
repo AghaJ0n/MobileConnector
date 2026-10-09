@@ -86,9 +86,21 @@ jobs:
           if ($samsung.download.installMode -ne 'silent-exe') { throw 'Samsung must use silent broker install.' }
           Write-Host "Driver Bank ready: version=$($catalog.bankVersion), exact IDs=$($catalog.exactMatchCount), vendors=$($catalog.vendorFallbackCount)"
 
-      - name: Build incremental update components
+      - name: Fetch 4.8.11 incremental baseline
         shell: pwsh
-        run: .\Build-IncrementalPackages.ps1 -Version $env:APP_VERSION
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stable = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json' -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          if ($stable.version -ne '4.8.11') { throw "Expected public baseline 4.8.11, found $($stable.version)." }
+          if ([string]::IsNullOrWhiteSpace([string]$stable.incrementalManifestUrl)) { throw 'Baseline incremental manifest URL is missing.' }
+          Invoke-WebRequest -Uri ([string]$stable.incrementalManifestUrl) -OutFile 'IncrementalBaseline.json' -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          $baseline = Get-Content 'IncrementalBaseline.json' -Raw | ConvertFrom-Json -Depth 10
+          if ($baseline.version -ne '4.8.11' -or @($baseline.components).Count -ne 4) { throw 'Baseline manifest is invalid.' }
+          Write-Host '4.8.11 incremental baseline downloaded.'
+
+      - name: Build core-only incremental update
+        shell: pwsh
+        run: .\Build-IncrementalPackages.ps1 -Version $env:APP_VERSION -BaselineManifestPath 'IncrementalBaseline.json' -ChangedComponents 'core'
 
       - name: Verify incremental update metadata
         shell: pwsh
@@ -109,7 +121,13 @@ jobs:
             if ($c.Count -ne 1) { throw "Component missing or duplicated: $id" }
             if ($c[0].contentHash -notmatch '^[0-9a-f]{64}$') { throw "Invalid content hash: $id" }
             if ($c[0].packageSha256 -notmatch '^[0-9a-f]{64}$') { throw "Invalid package hash: $id" }
-            if (-not (Test-Path (Join-Path 'IncrementalOutput' ([IO.Path]::GetFileName($c[0].packageUrl))) -PathType Leaf)) { throw "Package asset missing: $id" }
+            $url = [string]$c[0].packageUrl
+            if ($url -match "/download/v$([regex]::Escape($env:APP_VERSION))/") {
+              if (-not (Test-Path (Join-Path 'IncrementalOutput' ([IO.Path]::GetFileName($url))) -PathType Leaf)) { throw "Current-version package asset missing: $id" }
+            }
+            elseif ($url -notmatch '^https://github\.com/AghaJ0n/MobileConnector-Releases/releases/download/v4\.8\.11/') {
+              throw "Unexpected reused package URL: $id"
+            }
           }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $coreZip = Resolve-Path "IncrementalOutput\MobileConnector-Core-v$env:APP_VERSION.zip"
@@ -117,27 +135,29 @@ jobs:
           try {
             if (-not ($zip.Entries | Where-Object FullName -eq 'Apply-MobileConnectorUpdate.ps1')) { throw 'Update Host is not in the core component.' }
           } finally { $zip.Dispose() }
-          Write-Host 'Incremental manifest, component state, and Update Host packaging verified.'
+          $zips = @(Get-ChildItem 'IncrementalOutput' -Filter '*.zip' -File)
+          if ($zips.Count -ne 1 -or $zips[0].Name -ne "MobileConnector-Core-v$env:APP_VERSION.zip") { throw 'Only the core ZIP should be newly packaged for 4.8.12.' }
+          Write-Host 'Incremental manifest and core-only packaging verified.'
 
       - name: Verify 4.8.12 is a core-only incremental delta
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $stable = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/AghaJ0n/MobileConnector-Releases/main/stable.json' -Headers @{ 'User-Agent'='MobileConnector-CI' }
-          if ($stable.version -ne '4.8.11') { throw "Expected public baseline 4.8.11, found $($stable.version)." }
-          if ([string]::IsNullOrWhiteSpace([string]$stable.incrementalManifestUrl)) { throw 'Baseline incremental manifest URL is missing.' }
-          $previous = Invoke-RestMethod -Uri ([string]$stable.incrementalManifestUrl) -Headers @{ 'User-Agent'='MobileConnector-CI' }
+          $previous = Get-Content 'IncrementalBaseline.json' -Raw | ConvertFrom-Json -Depth 10
           $current = Get-Content "IncrementalOutput\MobileConnector-UpdateManifest-v$env:APP_VERSION.json" -Raw | ConvertFrom-Json -Depth 10
           $old = @{}
-          foreach ($c in @($previous.components)) { $old[[string]$c.id] = [string]$c.contentHash }
+          foreach ($c in @($previous.components)) { $old[[string]$c.id] = $c }
           $now = @{}
-          foreach ($c in @($current.components)) { $now[[string]$c.id] = [string]$c.contentHash }
-          if ($now['core'] -eq $old['core']) { throw 'Core did not change; incremental updater test would be meaningless.' }
+          foreach ($c in @($current.components)) { $now[[string]$c.id] = $c }
+          if ([string]$now['core'].contentHash -eq [string]$old['core'].contentHash) { throw 'Core did not change; incremental updater test would be meaningless.' }
+          if ([string]$now['core'].packageUrl -notmatch "/download/v$([regex]::Escape($env:APP_VERSION))/") { throw 'Core package is not targeted at the new release.' }
           foreach ($id in @('runtime','scrcpy','driverbank')) {
-            if ($now[$id] -ne $old[$id]) { throw "Unexpected non-core change detected: $id" }
+            foreach ($field in @('contentHash','packageUrl','packageSha256','size')) {
+              if ([string]$now[$id].$field -ne [string]$old[$id].$field) { throw "Unexpected reused-component change: $id/$field" }
+            }
           }
-          $core = @($current.components | Where-Object id -eq 'core')[0]
-          Write-Host ("Core-only delta verified. Download size: {0:N1} KB" -f ([double]$core.size / 1KB)) -ForegroundColor Green
+          $core = $now['core']
+          Write-Host ("Core-only delta verified. User download: {0:N1} KB" -f ([double]$core.size / 1KB)) -ForegroundColor Green
 
       - name: Verify updater UX wiring
         shell: pwsh
@@ -219,13 +239,12 @@ jobs:
           $hashFile = (Resolve-Path "InstallerOutput\MobileConnector-Setup-v$env:APP_VERSION.exe.sha256.txt").Path
           $assets = @($setup, $hashFile) + @(
             Get-ChildItem 'IncrementalOutput' -File |
-              Where-Object { $_.Name -notlike 'stage-*' } |
               Select-Object -ExpandProperty FullName
           )
           & gh release create $tag @assets `
             --repo $env:GITHUB_REPOSITORY `
             --target $env:GITHUB_SHA `
             --title "MobileConnector $env:APP_VERSION — Smart Connect (Test)" `
-            --notes 'Core-only incremental update validation build. Runtime, scrcpy/ADB and Driver Bank must remain unchanged. Driver Bank v1.6.0.' `
+            --notes 'Core-only incremental update validation build. Runtime, scrcpy/ADB and Driver Bank are reused from 4.8.11. Driver Bank v1.6.0.' `
             --prerelease
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
