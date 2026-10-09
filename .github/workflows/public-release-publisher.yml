@@ -1,0 +1,25 @@
+name: Public Release Publisher
+
+on:
+  workflow_run:
+    workflows: ["Installer"]
+    types: [completed]
+  push:
+    branches: [stable-driver-setup]
+    paths:
+      - '.github/workflows/public-release-publisher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-public:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'stable-driver-setup')
+    runs-on: windows-latest
+    steps:
+      - name: Publisher bootstrap
+        shell: pwsh
+        run: Write-Host 'Public release publisher configured.'
