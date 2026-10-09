@@ -1,6 +1,6 @@
 #define MyAppName "MobileConnector"
 #define MyAppDisplayName "MobileConnector — Smart Connect"
-#define MyAppVersion "4.8.13"
+#define MyAppVersion "4.8.14"
 #define MyAppPublisher "AghaJ0n"
 #define MyAppExeName "MobileConnector.exe"
 
@@ -14,7 +14,7 @@ DefaultGroupName={#MyAppDisplayName}
 DisableProgramGroupPage=yes
 OutputDir=..\InstallerOutput
 OutputBaseFilename=MobileConnector-Setup-v{#MyAppVersion}
-SetupIconFile=..\MobileConnector.ico
+SetupIconFile=..\Source\MobileConnector\AppIcon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -28,7 +28,7 @@ VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppDisplayName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppDisplayName} Setup with visible update progress, incremental components and Driver Bank
+VersionInfoDescription={#MyAppDisplayName} Setup with unified application icon, visible update progress, incremental components and Driver Bank
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -40,8 +40,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "..\Release\MobileConnector-v{#MyAppVersion}-win-x64-portable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\{#MyAppDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--install-driver-broker"; StatusMsg: "Configuring MobileConnector Driver Broker..."; Flags: runhidden waituntilterminated
