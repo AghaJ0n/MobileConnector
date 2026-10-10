@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '4.8.16',
+    [string]$Version = '4.8.17',
     [string]$BaselineManifestPath,
     [string[]]$ChangedComponents = @('core','runtime','scrcpy','driverbank')
 )
