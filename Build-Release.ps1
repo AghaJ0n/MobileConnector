@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param()
 
-# 4.8.15 adds direct Settings access to the Smart Connect home screen.
+# 4.8.16 adds automatic performance tuning plus three fullscreen display-fit modes.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.15'
+$Version = '4.8.16'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
@@ -29,6 +29,7 @@ MobileConnector $Version — Smart Connect - Windows x64 Portable
 نسخه 4.8.13 قفل موقت فایل دانلودشده را قبل از بررسی SHA-256 برطرف می‌کند و برای قفل‌های کوتاه Windows/Antivirus نیز Retry دارد.
 نسخه 4.8.14 آیکون پنجره و Taskbar را صریحاً از آیکون داخلی MobileConnector.exe می‌گیرد تا با EXE، Shortcut و Setup یکسان باشد.
 نسخه 4.8.15 دکمه تنظیمات را مستقیماً به صفحه اصلی Smart Connect اضافه می‌کند تا تنظیمات بدون ورود به حالت پیشرفته در دسترس باشند.
+نسخه 4.8.16 حالت کیفیت خودکار را برای اولویت‌دادن به روانی و پایداری اضافه می‌کند و سه حالت نمایش تمام‌صفحه حفظ تصویر، پرکردن بدون کشیدگی و کشیده را در دسترس می‌گذارد.
 
 SHA-256 MobileConnector.exe:
 $hash
