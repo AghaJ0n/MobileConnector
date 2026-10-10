@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param()
 
-# 4.8.17 redesigns Settings as separated, interactive cards with modern toggles and segmented choices.
+# 4.8.18 adds normal window controls to Settings, clearer selected-state feedback and Persian quality labels.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.17'
+$Version = '4.8.18'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
@@ -31,6 +31,7 @@ MobileConnector $Version — Smart Connect - Windows x64 Portable
 نسخه 4.8.15 دکمه تنظیمات را مستقیماً به صفحه اصلی Smart Connect اضافه می‌کند تا تنظیمات بدون ورود به حالت پیشرفته در دسترس باشند.
 نسخه 4.8.16 حالت کیفیت خودکار را برای اولویت‌دادن به روانی و پایداری اضافه می‌کند و سه حالت نمایش تمام‌صفحه حفظ تصویر، پرکردن بدون کشیدگی و کشیده را در دسترس می‌گذارد.
 نسخه 4.8.17 صفحه تنظیمات را به کارت‌های مستقل و حرفه‌ای، انتخاب‌های تعاملی و سوییچ‌های مدرن بازطراحی می‌کند تا بخش‌ها سریع‌تر و واضح‌تر قابل فهم باشند.
+نسخه 4.8.18 پنجره تنظیمات را قابل Minimize/Maximize می‌کند، گزینه انتخاب‌شده را با علامت واضح‌تر نشان می‌دهد و عنوان‌های کیفیت دستی را فارسی می‌کند.
 
 SHA-256 MobileConnector.exe:
 $hash
