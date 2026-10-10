@@ -30,7 +30,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         var main = new SmartConnectVisualForm
         {
-            Text = "MobileConnector 4.8.15 — Smart Connect",
+            Text = "MobileConnector 4.8.16 — Smart Connect",
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath)
                    ?? System.Drawing.SystemIcons.Application
         };
