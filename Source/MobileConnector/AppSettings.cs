@@ -20,7 +20,16 @@ public sealed class LastDeviceSettings
 
 public sealed class ScrcpyPreferences
 {
-    // 0 means scrcpy default / no limit.
+    // Auto keeps the manual values below untouched and computes effective launch values per connection.
+    // Manual uses the explicit MaxSize/VideoBitRateMbps/MaxFps values.
+    public string QualityMode { get; set; } = "Auto";
+
+    // Preserve: full image with possible black bars.
+    // Fill: center-crop to the monitor aspect without stretching.
+    // Stretch: fill the window by changing aspect ratio.
+    public string DisplayFit { get; set; } = "Preserve";
+
+    // 0 means scrcpy default / no limit. These are the saved Manual values.
     public int MaxSize { get; set; } = 0;
     public int VideoBitRateMbps { get; set; } = 8;
     public int MaxFps { get; set; } = 60;
@@ -37,6 +46,19 @@ public sealed class ScrcpyPreferences
 
     public void Normalize()
     {
+        QualityMode = QualityMode?.Trim() switch
+        {
+            "Manual" => "Manual",
+            _ => "Auto"
+        };
+
+        DisplayFit = DisplayFit?.Trim() switch
+        {
+            "Fill" => "Fill",
+            "Stretch" => "Stretch",
+            _ => "Preserve"
+        };
+
         if (MaxSize != 0) MaxSize = Math.Clamp(MaxSize, 640, 4096);
         VideoBitRateMbps = Math.Clamp(VideoBitRateMbps, 1, 50);
         MaxFps = Math.Clamp(MaxFps, 15, 120);
