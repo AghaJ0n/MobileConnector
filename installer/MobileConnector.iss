@@ -1,6 +1,6 @@
 #define MyAppName "MobileConnector"
 #define MyAppDisplayName "MobileConnector — Smart Connect"
-#define MyAppVersion "4.8.15"
+#define MyAppVersion "4.8.16"
 #define MyAppPublisher "AghaJ0n"
 #define MyAppExeName "MobileConnector.exe"
 
@@ -28,7 +28,7 @@ VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppDisplayName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppDisplayName} Setup with direct home-screen Settings access, unified application icon, visible update progress, incremental components and Driver Bank
+VersionInfoDescription={#MyAppDisplayName} Setup with automatic performance tuning, fullscreen display modes, unified application icon, visible update progress, incremental components and Driver Bank
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
