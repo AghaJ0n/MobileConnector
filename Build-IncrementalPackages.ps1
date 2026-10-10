@@ -61,7 +61,7 @@ function Get-ContentFingerprint([System.IO.FileInfo[]]$Files) {
 
 function Copy-PackageFiles([System.IO.FileInfo[]]$Files, [string]$Stage) {
     foreach ($file in $Files) {
-        $rel = (Get-Relative $ReleaseDir $_.FullName).Replace('/', [IO.Path]::DirectorySeparatorChar)
+        $rel = (Get-Relative $ReleaseDir $file.FullName).Replace('/', [IO.Path]::DirectorySeparatorChar)
         $dest = Join-Path $Stage $rel
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
         Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
