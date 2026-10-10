@@ -30,13 +30,14 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         var main = new SmartConnectVisualForm
         {
-            Text = "MobileConnector 4.8.17 — Smart Connect",
+            Text = "MobileConnector 4.8.18 — Smart Connect",
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath)
                    ?? System.Drawing.SystemIcons.Application
         };
         SmartConnectWifiFlowV489.Attach(main);
         SettingsBehaviorLayoutFix.Attach(main);
         SmartConnectSettingsAccess.Attach(main);
+        SettingsPolishV4818.Attach(main);
         GitHubUpdateControllerV4811.Attach(main);
         Application.Run(main);
     }
