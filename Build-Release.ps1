@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param()
 
-# 4.8.19 makes segmented choices visually complete and replaces raw WinForms number spinners with modern +/- editors.
+# 4.8.20 redesigns the manual-quality rows and removes the heavy selected-option underline.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '4.8.19'
+$Version = '4.8.20'
 $ReleaseBase = Join-Path $Root 'Release'
 $ReleaseDir = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable"
 $ZipPath = Join-Path $ReleaseBase "MobileConnector-v$Version-win-x64-portable.zip"
@@ -33,6 +33,7 @@ MobileConnector $Version — Smart Connect - Windows x64 Portable
 نسخه 4.8.17 صفحه تنظیمات را به کارت‌های مستقل و حرفه‌ای، انتخاب‌های تعاملی و سوییچ‌های مدرن بازطراحی می‌کند تا بخش‌ها سریع‌تر و واضح‌تر قابل فهم باشند.
 نسخه 4.8.18 پنجره تنظیمات را قابل Minimize/Maximize می‌کند، گزینه انتخاب‌شده را با علامت واضح‌تر نشان می‌دهد و عنوان‌های کیفیت دستی را فارسی می‌کند.
 نسخه 4.8.19 مرز کامل و Accent واضح برای انتخاب‌های چندحالته اضافه می‌کند و ورودی‌های عددی خام را با کنترل‌های حرفه‌ای −/＋ جایگزین می‌کند.
+نسخه 4.8.20 خط پررنگ زیر انتخاب‌ها را حذف می‌کند و تنظیمات دستی کیفیت را به سه ردیف خوانا با عنوان کامل و کنترل عددی یکپارچه و بزرگ‌تر بازطراحی می‌کند.
 
 SHA-256 MobileConnector.exe:
 $hash
