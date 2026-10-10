@@ -1,6 +1,6 @@
 #define MyAppName "MobileConnector"
 #define MyAppDisplayName "MobileConnector — Smart Connect"
-#define MyAppVersion "4.8.19"
+#define MyAppVersion "4.8.20"
 #define MyAppPublisher "AghaJ0n"
 #define MyAppExeName "MobileConnector.exe"
 
@@ -28,7 +28,7 @@ VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppDisplayName}
 VersionInfoProductVersion={#MyAppVersion}
 VersionInfoCompany={#MyAppPublisher}
-VersionInfoDescription={#MyAppDisplayName} Setup with complete segmented choice borders, modern plus/minus manual quality editors, resizable polished settings, automatic performance tuning, fullscreen display modes, visible update progress, incremental components and Driver Bank
+VersionInfoDescription={#MyAppDisplayName} Setup with clean segmented choices, redesigned readable manual quality rows, integrated plus/minus editors, resizable polished settings, automatic performance tuning, fullscreen display modes, visible update progress, incremental components and Driver Bank
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
