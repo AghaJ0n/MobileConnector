@@ -170,16 +170,19 @@ internal static class AdbClient
     public static async Task<CommandResult> ConnectAsync(ToolRuntime runtime, string endpoint, CancellationToken cancellationToken = default) =>
         await CommandRunner.RunAsync(runtime.Adb, new[] { "connect", endpoint }, TimeSpan.FromSeconds(30), cancellationToken: cancellationToken);
 
-
     public static async Task MirrorAsync(ToolRuntime runtime, string serial, ScrcpyPreferences preferences,
         CancellationToken cancellationToken = default, Func<ProcessExitInfo, Task>? unexpectedExit = null,
         Action<int>? processStarted = null, Action<int>? processExited = null)
     {
         preferences.Normalize();
+        ScrcpyLaunchPlan plan = await ScrcpyLaunchPlanner.BuildAsync(runtime, serial, preferences, cancellationToken);
+
         var args = new List<string> { "-s", serial };
-        if (preferences.MaxSize > 0) args.Add("--max-size=" + preferences.MaxSize);
-        args.Add("--video-bit-rate=" + preferences.VideoBitRateMbps + "M");
-        args.Add("--max-fps=" + preferences.MaxFps);
+        if (!string.IsNullOrWhiteSpace(plan.Crop)) args.Add("--crop=" + plan.Crop);
+        if (plan.MaxSize > 0) args.Add("--max-size=" + plan.MaxSize);
+        args.Add("--video-bit-rate=" + plan.VideoBitRateMbps + "M");
+        args.Add("--max-fps=" + plan.MaxFps);
+        args.Add("--render-fit=" + plan.RenderFit);
         if (preferences.Fullscreen) args.Add("--fullscreen");
         if (preferences.TurnScreenOff) args.Add("--turn-screen-off");
         if (preferences.StayAwake) args.Add("--stay-awake");
