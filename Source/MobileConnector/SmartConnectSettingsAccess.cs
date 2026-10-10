@@ -115,7 +115,7 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             MaximizeBox = false,
             MinimizeBox = false,
             ShowInTaskbar = false,
-            ClientSize = new Size(820, 590),
+            ClientSize = new Size(900, 650),
             Font = new Font("Segoe UI", 10f),
             BackColor = Color.FromArgb(246, 248, 252),
             ForeColor = Color.FromArgb(20, 32, 49),
@@ -133,21 +133,31 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             BackColor = dialog.BackColor,
             RightToLeft = RightToLeft.Yes
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
 
-        var title = new Label
+        var header = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Margin = Padding.Empty,
+            RightToLeft = RightToLeft.Yes
+        };
+        header.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        header.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        header.Controls.Add(new Label
         {
             Dock = DockStyle.Fill,
             Text = "تنظیمات",
-            TextAlign = ContentAlignment.TopRight,
+            TextAlign = ContentAlignment.MiddleRight,
             Font = new Font("Segoe UI", 16f, FontStyle.Bold),
             ForeColor = Color.FromArgb(20, 32, 49),
             RightToLeft = RightToLeft.Yes
-        };
-        title.Padding = new Padding(0, 2, 0, 0);
-        root.Controls.Add(title, 0, 0);
+        }, 0, 0);
+        header.Controls.Add(Hint("حالت خودکار برای روانی، پایداری و تأخیر کم طراحی شده است؛ حالت دستی برای کنترل کامل در دسترس می‌ماند."), 0, 1);
+        root.Controls.Add(header, 0, 0);
 
         var content = new TableLayoutPanel
         {
@@ -167,14 +177,15 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3,
+            RowCount = 4,
             Margin = Padding.Empty,
             RightToLeft = RightToLeft.Yes
         };
         behaviorLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        behaviorLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 116));
+        behaviorLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 96));
+        behaviorLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
         behaviorLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        behaviorLayout.Controls.Add(Heading("رفتار اتصال"), 0, 0);
+        behaviorLayout.Controls.Add(Heading("رفتار اتصال و نمایش"), 0, 0);
 
         var profileArea = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Margin = Padding.Empty, RightToLeft = RightToLeft.Yes };
         profileArea.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
@@ -184,6 +195,20 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         profile.SelectedIndex = pref.ControlProfile switch { "Normal" => 0, "Desktop" => 2, _ => 1 };
         profileArea.Controls.Add(profile, 0, 1);
         behaviorLayout.Controls.Add(profileArea, 0, 1);
+
+        var fitArea = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Margin = Padding.Empty, RightToLeft = RightToLeft.Yes };
+        fitArea.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        fitArea.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        fitArea.Controls.Add(Hint("نحوه نمایش تمام‌صفحه"), 0, 0);
+        var displayFit = Choice(new[]
+        {
+            "حفظ کامل تصویر",
+            "پر کردن صفحه — پیشنهادی",
+            "کشیده روی کل صفحه"
+        });
+        displayFit.SelectedIndex = pref.DisplayFit switch { "Fill" => 1, "Stretch" => 2, _ => 0 };
+        fitArea.Controls.Add(displayFit, 0, 1);
+        behaviorLayout.Controls.Add(fitArea, 0, 2);
 
         var options = new FlowLayoutPanel
         {
@@ -205,7 +230,7 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         options.Controls.Add(autoReconnect);
         options.Controls.Add(stayAwake);
         options.Controls.Add(noAudio);
-        behaviorLayout.Controls.Add(options, 0, 2);
+        behaviorLayout.Controls.Add(options, 0, 3);
         behavior.Controls.Add(behaviorLayout);
         content.Controls.Add(behavior, 0, 0);
 
@@ -215,61 +240,90 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 7,
             Margin = Padding.Empty,
             RightToLeft = RightToLeft.Yes
         };
         qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
-        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
-        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
-        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
+        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
+        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
+        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
+        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
+        qualityLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
         qualityLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        qualityLayout.Controls.Add(Heading("کیفیت و میانبر"), 0, 0);
+        qualityLayout.Controls.Add(Heading("کیفیت تصویر"), 0, 0);
+
+        var qualityMode = Choice(new[] { "خودکار — روان و پیشنهادی", "دستی" });
+        qualityMode.SelectedIndex = pref.QualityMode == "Manual" ? 1 : 0;
+        qualityLayout.Controls.Add(ChoiceField("حالت کیفیت", qualityMode), 0, 1);
+
+        var autoHint = Hint("در حالت خودکار، برنامه در شروع هر اتصال گوشی، USB/Wi‑Fi، تأخیر ارتباط، نمایشگر و توان سیستم را می‌سنجد و تنظیمات امن را خودش انتخاب می‌کند.");
+        autoHint.Padding = new Padding(8, 0, 8, 0);
+        qualityLayout.Controls.Add(autoHint, 0, 2);
 
         var maxSize = Number(0, 4096, Math.Clamp(pref.MaxSize, 0, 4096), 160);
         var bitrate = Number(1, 50, Math.Clamp(pref.VideoBitRateMbps, 1, 50), 1);
         var fps = Number(15, 120, Math.Clamp(pref.MaxFps, 15, 120), 5);
-        qualityLayout.Controls.Add(NumberField("حداکثر اندازه تصویر — صفر یعنی پیش‌فرض", maxSize), 0, 1);
-        qualityLayout.Controls.Add(NumberField("Bitrate تصویر (Mbps)", bitrate), 0, 2);
-        qualityLayout.Controls.Add(NumberField("حداکثر FPS", fps), 0, 3);
+        qualityLayout.Controls.Add(NumberField("حداکثر اندازه تصویر — صفر یعنی پیش‌فرض", maxSize), 0, 3);
+        qualityLayout.Controls.Add(NumberField("Bitrate تصویر (Mbps)", bitrate), 0, 4);
+        qualityLayout.Controls.Add(NumberField("حداکثر FPS", fps), 0, 5);
 
         string[] modifierLabels = { "Right Ctrl", "Left Ctrl", "Right Alt", "Left Alt", "Right Windows", "Left Windows" };
         string[] modifierValues = { "rctrl", "lctrl", "ralt", "lalt", "rsuper", "lsuper" };
         var modifier = Choice(modifierLabels);
         int modifierIndex = Array.FindIndex(modifierValues, value => value.Equals(pref.ShortcutModifier, StringComparison.OrdinalIgnoreCase));
         modifier.SelectedIndex = modifierIndex >= 0 ? modifierIndex : 0;
-        qualityLayout.Controls.Add(ChoiceField("کلید میانبر scrcpy", modifier), 0, 4);
-        qualityLayout.Controls.Add(Hint("تغییرات از اتصال بعدی اعمال می‌شوند."), 0, 5);
+        qualityLayout.Controls.Add(ChoiceField("کلید میانبر scrcpy", modifier), 0, 6);
+
+        void RefreshQualityMode()
+        {
+            bool manual = qualityMode.SelectedIndex == 1;
+            foreach (var input in new[] { maxSize, bitrate, fps })
+            {
+                input.Enabled = manual;
+                input.BackColor = manual ? Color.White : Color.FromArgb(238, 242, 247);
+            }
+            autoHint.ForeColor = manual ? Color.FromArgb(130, 140, 155) : Color.FromArgb(16, 122, 92);
+            autoHint.Text = manual
+                ? "حالت دستی فعال است؛ مقادیر زیر مستقیماً روی اتصال بعدی اعمال می‌شوند."
+                : "حالت خودکار فعال است؛ مقادیر دستی قفل‌اند و در شروع هر اتصال بهترین تنظیم پایدار و روان دوباره محاسبه می‌شود.";
+        }
+
+        qualityMode.SelectedIndexChanged += (_, _) => RefreshQualityMode();
+        RefreshQualityMode();
         quality.Controls.Add(qualityLayout);
         content.Controls.Add(quality, 1, 0);
 
         root.Controls.Add(content, 0, 1);
 
         var save = ActionButton("ذخیره", true);
-        var defaults = ActionButton("پیشنهادی", false);
+        var safeAuto = ActionButton("بازگشت به خودکار", false);
+        safeAuto.Width = 155;
         var cancel = ActionButton("انصراف", false);
         cancel.DialogResult = DialogResult.Cancel;
 
-        defaults.Click += (_, _) =>
+        safeAuto.Click += (_, _) =>
         {
+            qualityMode.SelectedIndex = 0;
             profile.SelectedIndex = 1;
             modifier.SelectedIndex = 0;
-            maxSize.Value = 0;
-            bitrate.Value = 8;
-            fps.Value = 60;
-            fullscreen.Checked = false;
-            turnOff.Checked = false;
-            stayAwake.Checked = false;
-            noAudio.Checked = false;
             autoReconnect.Checked = true;
+            RefreshQualityMode();
         };
 
         save.Click += (_, _) =>
         {
-            pref.MaxSize = Decimal.ToInt32(maxSize.Value);
-            pref.VideoBitRateMbps = Decimal.ToInt32(bitrate.Value);
-            pref.MaxFps = Decimal.ToInt32(fps.Value);
+            pref.QualityMode = qualityMode.SelectedIndex == 1 ? "Manual" : "Auto";
+            pref.DisplayFit = displayFit.SelectedIndex switch { 1 => "Fill", 2 => "Stretch", _ => "Preserve" };
+
+            // Manual values are preserved separately. Auto never consumes user-edited values.
+            if (pref.QualityMode == "Manual")
+            {
+                pref.MaxSize = Decimal.ToInt32(maxSize.Value);
+                pref.VideoBitRateMbps = Decimal.ToInt32(bitrate.Value);
+                pref.MaxFps = Decimal.ToInt32(fps.Value);
+            }
+
             pref.Fullscreen = fullscreen.Checked;
             pref.TurnScreenOff = turnOff.Checked;
             pref.StayAwake = stayAwake.Checked;
@@ -282,7 +336,19 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             dialog.DialogResult = DialogResult.OK;
         };
 
-        var footer = new FlowLayoutPanel
+        var footer = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = Padding.Empty,
+            RightToLeft = RightToLeft.No
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+        footer.Controls.Add(Hint("پر کردن صفحه بخشی از لبه‌های تصویر را بدون کشیدگی Crop می‌کند."), 0, 0);
+
+        var actions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.RightToLeft,
@@ -290,9 +356,10 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             Margin = Padding.Empty,
             Padding = new Padding(0, 10, 0, 0)
         };
-        footer.Controls.Add(save);
-        footer.Controls.Add(defaults);
-        footer.Controls.Add(cancel);
+        actions.Controls.Add(save);
+        actions.Controls.Add(safeAuto);
+        actions.Controls.Add(cancel);
+        footer.Controls.Add(actions, 1, 0);
         root.Controls.Add(footer, 0, 2);
 
         dialog.Controls.Add(root);
@@ -326,7 +393,8 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         TextAlign = ContentAlignment.MiddleRight,
         Font = new Font("Segoe UI", 9f),
         ForeColor = Color.FromArgb(103, 116, 135),
-        RightToLeft = RightToLeft.Yes
+        RightToLeft = RightToLeft.Yes,
+        AutoEllipsis = true
     };
 
     private static CheckBox Option(string text, bool value) => new()
@@ -384,7 +452,14 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
 
     private static TableLayoutPanel FieldShell(string label)
     {
-        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Margin = new Padding(0, 3, 0, 3), RightToLeft = RightToLeft.Yes };
+        var panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            RowCount = 2,
+            ColumnCount = 1,
+            Margin = new Padding(0, 3, 0, 3),
+            RightToLeft = RightToLeft.Yes
+        };
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         panel.Controls.Add(Hint(label), 0, 0);
