@@ -25,7 +25,7 @@ if ($needsBaseline) {
     if ([string]::IsNullOrWhiteSpace($BaselineManifestPath) -or -not (Test-Path $BaselineManifestPath -PathType Leaf)) {
         throw 'A baseline manifest is required when unchanged components are reused.'
     }
-    $baseline = Get-Content -LiteralPath $BaselineManifestPath -Raw | ConvertFrom-Json -Depth 10
+    $baseline = Get-Content -LiteralPath $BaselineManifestPath -Raw | ConvertFrom-Json
     if (@($baseline.components).Count -lt 4) { throw 'Baseline manifest is incomplete.' }
 }
 
@@ -36,18 +36,34 @@ $coreNames = @(
     'MobileConnector.runtimeconfig.json',
     'Apply-MobileConnectorUpdate.ps1'
 )
-foreach ($name in $coreNames) {
-    if (-not (Test-Path (Join-Path $ReleaseDir $name) -PathType Leaf)) { throw "Core file missing: $name" }
+
+# Core-only updates deliberately do not need the unchanged scrcpy/ADB or Driver Bank
+# payloads to be present locally. Those components are copied from the verified
+# baseline manifest instead of being rebuilt or re-fingerprinted.
+if ('core' -in $ChangedComponents) {
+    foreach ($name in $coreNames) {
+        if (-not (Test-Path (Join-Path $ReleaseDir $name) -PathType Leaf)) { throw "Core file missing: $name" }
+    }
 }
-if (-not (Test-Path (Join-Path $ReleaseDir 'scrcpy\scrcpy.exe') -PathType Leaf)) { throw 'scrcpy component is missing.' }
-if (-not (Test-Path (Join-Path $ReleaseDir 'DriverBank\manifest.json') -PathType Leaf)) { throw 'Driver Bank component is missing.' }
+if ('scrcpy' -in $ChangedComponents -and -not (Test-Path (Join-Path $ReleaseDir 'scrcpy\scrcpy.exe') -PathType Leaf)) {
+    throw 'scrcpy component is missing.'
+}
+if ('driverbank' -in $ChangedComponents -and -not (Test-Path (Join-Path $ReleaseDir 'DriverBank\manifest.json') -PathType Leaf)) {
+    throw 'Driver Bank component is missing.'
+}
 
 function Get-Relative([string]$Base, [string]$Full) {
-    return [IO.Path]::GetRelativePath([IO.Path]::GetFullPath($Base), [IO.Path]::GetFullPath($Full)).Replace('\','/')
+    # Keep this compatible with Windows PowerShell 5.1 as well as pwsh 7.
+    $baseFull = [IO.Path]::GetFullPath($Base).TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+    $fullPath = [IO.Path]::GetFullPath($Full)
+    if (-not $fullPath.StartsWith($baseFull, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Path is outside release directory: $fullPath"
+    }
+    return $fullPath.Substring($baseFull.Length).Replace('\','/')
 }
 
 function Get-ContentFingerprint([System.IO.FileInfo[]]$Files) {
-    $builder = [Text.StringBuilder]::new()
+    $builder = New-Object Text.StringBuilder
     foreach ($file in ($Files | Sort-Object { Get-Relative $ReleaseDir $_.FullName })) {
         $rel = Get-Relative $ReleaseDir $file.FullName
         $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
@@ -55,7 +71,10 @@ function Get-ContentFingerprint([System.IO.FileInfo[]]$Files) {
     }
     $bytes = [Text.Encoding]::UTF8.GetBytes($builder.ToString())
     $sha = [Security.Cryptography.SHA256]::Create()
-    try { return [Convert]::ToHexString($sha.ComputeHash($bytes)).ToLowerInvariant() }
+    try {
+        $digest = $sha.ComputeHash($bytes)
+        return ([BitConverter]::ToString($digest)).Replace('-','').ToLowerInvariant()
+    }
     finally { $sha.Dispose() }
 }
 
