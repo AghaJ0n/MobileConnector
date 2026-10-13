@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -7,7 +8,8 @@ namespace MRR.MobileConnector;
 
 /// <summary>
 /// Adds a direct Settings entry to the Smart Connect home screen and keeps the
-/// simple view independent from Advanced mode.
+/// simple view independent from Advanced mode. The 4.8.20 Settings layout is
+/// implemented directly here so it does not rely on post-render polish layers.
 /// </summary>
 internal sealed class SmartConnectSettingsAccess : IDisposable
 {
@@ -114,12 +116,12 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         {
             Text = "MobileConnector | تنظیمات",
             StartPosition = FormStartPosition.CenterParent,
-            FormBorderStyle = FormBorderStyle.FixedDialog,
-            MaximizeBox = false,
-            MinimizeBox = false,
+            FormBorderStyle = FormBorderStyle.Sizable,
+            MaximizeBox = true,
+            MinimizeBox = true,
             ShowInTaskbar = false,
             ClientSize = new Size(960, 740),
-            MinimumSize = new Size(960, 740),
+            MinimumSize = new Size(900, 760),
             Font = new Font("Segoe UI", 10f),
             BackColor = Surface,
             ForeColor = Ink,
@@ -167,7 +169,7 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             BackColor = Surface
         };
         leftStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 154));
-        leftStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 12));
+        leftStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 10));
         leftStack.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var rightStack = new TableLayoutPanel
@@ -206,11 +208,11 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         // Manual quality card ----------------------------------------------
         var manualCard = Card(Violet);
         var manualLayout = CardLayout(6);
-        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
+        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
+        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 144));
         manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
+        manualLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         manualLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         manualLayout.Controls.Add(SectionHeader("تنظیمات دستی", "فقط وقتی حالت دستی فعال باشد قابل تغییر است", Violet), 0, 0);
 
@@ -221,29 +223,33 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         manualStateRow.Controls.Add(manualState);
         manualLayout.Controls.Add(manualStateRow, 0, 1);
 
+        // Keep these sources as the single source of truth for validation/save,
+        // but render them through the integrated 4.8.20 editors below.
         var maxSize = Number(0, 4096, Math.Clamp(pref.MaxSize, 0, 4096), 160);
         var bitrate = Number(1, 50, Math.Clamp(pref.VideoBitRateMbps, 1, 50), 1);
         var fps = Number(15, 120, Math.Clamp(pref.MaxFps, 15, 120), 5);
+
         var metrics = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
-            RowCount = 1,
+            ColumnCount = 1,
+            RowCount = 3,
             Margin = Padding.Empty,
-            Padding = Padding.Empty,
+            Padding = new Padding(0, 1, 0, 1),
             BackColor = Color.White,
             RightToLeft = RightToLeft.No
         };
-        metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333f));
-        metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333f));
-        metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.334f));
-        metrics.Controls.Add(MetricField("Max Size", "0 = پیش‌فرض", maxSize), 0, 0);
-        metrics.Controls.Add(MetricField("Bitrate", "Mbps", bitrate), 1, 0);
-        metrics.Controls.Add(MetricField("FPS", "حداکثر", fps), 2, 0);
+        metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        metrics.RowStyles.Add(new RowStyle(SizeType.Percent, 33.333f));
+        metrics.RowStyles.Add(new RowStyle(SizeType.Percent, 33.333f));
+        metrics.RowStyles.Add(new RowStyle(SizeType.Percent, 33.334f));
+        metrics.Controls.Add(ManualMetricRow("حداکثر اندازه تصویر", "۰ = اندازه اصلی گوشی", maxSize), 0, 0);
+        metrics.Controls.Add(ManualMetricRow("نرخ بیت تصویر", "واحد: Mbps", bitrate), 0, 1);
+        metrics.Controls.Add(ManualMetricRow("حداکثر نرخ فریم", "واحد: FPS", fps), 0, 2);
         manualLayout.Controls.Add(metrics, 0, 2);
 
         var manualHint = Hint("اگر تصویر یا عملکرد به‌هم ریخت، «بازگشت به خودکار» همه تصمیم‌های کیفیت را دوباره به برنامه می‌سپارد.");
-        manualHint.Padding = new Padding(4, 8, 4, 0);
+        manualHint.Padding = new Padding(4, 5, 4, 0);
         manualLayout.Controls.Add(manualHint, 0, 3);
 
         string[] modifierLabels = { "Right Ctrl", "Left Ctrl", "Right Alt", "Left Alt", "Right Windows", "Left Windows" };
@@ -326,11 +332,8 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         void RefreshQualityMode()
         {
             bool manual = qualityButtons[1].Checked;
-            foreach (var input in new[] { maxSize, bitrate, fps })
-            {
-                input.Enabled = manual;
-                input.BackColor = manual ? Color.White : Color.FromArgb(239, 243, 248);
-            }
+            foreach (var input in new[] { maxSize, bitrate, fps }) input.Enabled = manual;
+
             modifier.Enabled = true;
             manualState.Text = manual ? "فعال" : "قفل توسط خودکار";
             manualState.BackColor = manual ? Color.FromArgb(237, 250, 245) : Color.FromArgb(242, 244, 247);
@@ -338,7 +341,7 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             manualCard.BorderColor = manual ? Color.FromArgb(196, 181, 253) : Border;
             manualCard.Invalidate();
             autoHint.Text = manual
-                ? "حالت دستی فعال است؛ Max Size، Bitrate و FPS مستقیماً روی اتصال بعدی اعمال می‌شوند."
+                ? "حالت دستی فعال است؛ حداکثر اندازه، نرخ بیت و نرخ فریم مستقیماً روی اتصال بعدی اعمال می‌شوند."
                 : "خودکار فعال است؛ برنامه در هر اتصال گوشی، USB/Wi‑Fi، تأخیر، نمایشگر و توان سیستم را می‌سنجد و تنظیم روان و پایدار را انتخاب می‌کند.";
             autoHint.ForeColor = manual ? Violet : Emerald;
         }
@@ -497,7 +500,7 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         }, 0, 1);
         header.Controls.Add(text, 0, 0);
 
-        var version = Badge("نسخه 4.8.17", Color.FromArgb(232, 240, 254), Blue);
+        var version = Badge("نسخه 4.8.20", Color.FromArgb(232, 240, 254), Blue);
         version.Dock = DockStyle.Top;
         version.Height = 30;
         version.Margin = new Padding(0, 5, 0, 0);
@@ -583,81 +586,86 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             BackColor = Color.White,
             RightToLeft = RightToLeft.Yes
         };
-        for (int i = 0; i < labels.Length; i++) group.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / labels.Length));
+        for (int i = 0; i < labels.Length; i++)
+            group.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / labels.Length));
 
         buttons = new RadioButton[labels.Length];
         for (int i = 0; i < labels.Length; i++)
         {
-            var radio = new RadioButton
+            var radio = new SegmentOption(labels[i], accent)
             {
-                Appearance = Appearance.Button,
-                AutoCheck = true,
                 Dock = DockStyle.Fill,
                 Margin = new Padding(i == 0 ? 0 : 3, 0, i == labels.Length - 1 ? 0 : 3, 0),
-                Text = labels[i],
-                TextAlign = ContentAlignment.MiddleCenter,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                Cursor = Cursors.Hand,
-                UseVisualStyleBackColor = false,
                 Checked = i == selectedIndex,
                 TabStop = true
             };
-            radio.FlatAppearance.BorderSize = 1;
-            void PaintState()
-            {
-                radio.BackColor = radio.Checked ? accent : Color.FromArgb(248, 250, 253);
-                radio.ForeColor = radio.Checked ? Color.White : Color.FromArgb(71, 85, 105);
-                radio.FlatAppearance.BorderColor = radio.Checked ? accent : Border;
-                radio.FlatAppearance.MouseOverBackColor = radio.Checked ? accent : Color.FromArgb(237, 242, 250);
-                radio.FlatAppearance.MouseDownBackColor = radio.Checked ? accent : Color.FromArgb(230, 237, 247);
-            }
-            radio.CheckedChanged += (_, _) => PaintState();
-            radio.Resize += (_, _) => ApplyRoundedRegion(radio, 9);
-            PaintState();
             buttons[i] = radio;
             group.Controls.Add(radio, i, 0);
         }
         return group;
     }
 
-    private static Control MetricField(string title, string subtitle, NumericUpDown input)
+    private static Control ManualMetricRow(string title, string subtitle, NumericUpDown source)
     {
-        var panel = new TableLayoutPanel
+        var row = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0, 1, 0, 1),
+            Padding = Padding.Empty,
+            BackColor = Color.White,
+            RightToLeft = RightToLeft.No
+        };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 188));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var editor = new ManualNumericEditor(source)
+        {
+            Dock = DockStyle.Fill,
+            Margin = new Padding(8, 4, 4, 4),
+            MinimumSize = new Size(168, 38)
+        };
+
+        var text = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3,
-            Margin = new Padding(4, 0, 4, 0),
+            RowCount = 2,
+            Margin = new Padding(4, 3, 2, 3),
             Padding = Padding.Empty,
             BackColor = Color.White,
             RightToLeft = RightToLeft.Yes
         };
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 18));
-        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        panel.Controls.Add(new Label
+        text.RowStyles.Add(new RowStyle(SizeType.Absolute, 23));
+        text.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        text.Controls.Add(new Label
         {
             Dock = DockStyle.Fill,
             Text = title,
             TextAlign = ContentAlignment.MiddleRight,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
             ForeColor = Ink,
             BackColor = Color.White,
-            RightToLeft = RightToLeft.Yes
+            RightToLeft = RightToLeft.Yes,
+            AutoEllipsis = false
         }, 0, 0);
-        panel.Controls.Add(new Label
+        text.Controls.Add(new Label
         {
             Dock = DockStyle.Fill,
             Text = subtitle,
             TextAlign = ContentAlignment.TopRight,
-            Font = new Font("Segoe UI", 8f),
+            Font = new Font("Segoe UI", 8.1f),
             ForeColor = Muted,
             BackColor = Color.White,
-            RightToLeft = RightToLeft.Yes
+            RightToLeft = RightToLeft.Yes,
+            AutoEllipsis = false
         }, 0, 1);
-        panel.Controls.Add(input, 0, 2);
-        return panel;
+
+        row.Controls.Add(editor, 0, 0);
+        row.Controls.Add(text, 1, 0);
+        return row;
     }
 
     private static Control ToggleRow(string text, ToggleSwitch toggle)
@@ -726,14 +734,16 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         Maximum = max,
         Value = value,
         Increment = increment,
-        Dock = DockStyle.Fill,
-        TextAlign = HorizontalAlignment.Left,
+        DecimalPlaces = 0,
+        ThousandsSeparator = false,
+        TextAlign = HorizontalAlignment.Center,
         RightToLeft = RightToLeft.No,
         Font = new Font("Segoe UI", 10f),
-        BorderStyle = BorderStyle.FixedSingle,
+        BorderStyle = BorderStyle.None,
         BackColor = Color.White,
         ForeColor = Ink,
-        Margin = new Padding(0, 3, 0, 0)
+        Visible = false,
+        TabStop = false
     };
 
     private static ComboBox Choice(IEnumerable<string> values)
@@ -765,7 +775,7 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
             RightToLeft = RightToLeft.Yes,
             BackColor = Color.White
         };
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         panel.Controls.Add(new Label
         {
@@ -846,6 +856,323 @@ internal sealed class SmartConnectSettingsAccess : IDisposable
         _owner.Shown -= OwnerShown;
         _owner.FormClosed -= OwnerClosed;
         if (_button is not null) _button.Click -= SettingsClicked;
+    }
+}
+
+/// <summary>
+/// A directly rendered segmented option. Selected state uses fill + checkmark +
+/// a clean rounded outline only; there is deliberately no heavy bottom accent.
+/// </summary>
+internal sealed class SegmentOption : RadioButton
+{
+    private readonly string _label;
+    private readonly Color _accent;
+    private bool _hovered;
+
+    public SegmentOption(string label, Color accent)
+    {
+        _label = label;
+        _accent = accent;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        Appearance = Appearance.Button;
+        AutoCheck = true;
+        AutoSize = false;
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 0;
+        UseVisualStyleBackColor = false;
+        Text = label;
+        TextAlign = ContentAlignment.MiddleCenter;
+        Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+        Cursor = Cursors.Hand;
+        BackColor = Color.White;
+        ForeColor = Color.FromArgb(71, 85, 105);
+        RightToLeft = RightToLeft.Yes;
+    }
+
+    protected override void OnCheckedChanged(EventArgs e)
+    {
+        base.OnCheckedChanged(e);
+        Invalidate();
+    }
+
+    protected override void OnMouseEnter(EventArgs eventargs)
+    {
+        base.OnMouseEnter(eventargs);
+        _hovered = true;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs eventargs)
+    {
+        base.OnMouseLeave(eventargs);
+        _hovered = false;
+        Invalidate();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (Width <= 0 || Height <= 0) return;
+        using var path = SmartConnectSettingsAccess.RoundedPath(new Rectangle(0, 0, Width, Height), 9);
+        Region?.Dispose();
+        Region = new Region(path);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (Width < 6 || Height < 6) return;
+
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var rect = new Rectangle(1, 1, Width - 3, Height - 3);
+        using var path = SmartConnectSettingsAccess.RoundedPath(rect, 9);
+
+        Color fill = Checked
+            ? _accent
+            : _hovered
+                ? Color.FromArgb(237, 242, 250)
+                : Color.FromArgb(248, 250, 253);
+        using (var brush = new SolidBrush(fill)) e.Graphics.FillPath(brush, path);
+
+        Color border = Checked ? Darken(_accent, 0.78f) : Color.FromArgb(203, 213, 225);
+        using (var pen = new Pen(border, Checked ? 1.5f : 1f)) e.Graphics.DrawPath(pen, path);
+
+        string text = Checked ? $"{_label}  ✓" : _label;
+        Color textColor = Checked ? Color.White : Color.FromArgb(71, 85, 105);
+        TextRenderer.DrawText(
+            e.Graphics,
+            text,
+            Font,
+            ClientRectangle,
+            textColor,
+            TextFormatFlags.HorizontalCenter |
+            TextFormatFlags.VerticalCenter |
+            TextFormatFlags.SingleLine |
+            TextFormatFlags.EndEllipsis |
+            TextFormatFlags.RightToLeft |
+            TextFormatFlags.NoPrefix);
+    }
+
+    private static Color Darken(Color color, float factor)
+    {
+        factor = Math.Clamp(factor, 0f, 1f);
+        return Color.FromArgb(
+            color.A,
+            (int)Math.Round(color.R * factor),
+            (int)Math.Round(color.G * factor),
+            (int)Math.Round(color.B * factor));
+    }
+}
+
+/// <summary>
+/// Integrated +/- numeric editor used directly by the 4.8.20 manual rows.
+/// The backing NumericUpDown remains the source of truth for limits, increments
+/// and the Settings save closure; no reflection or post-render replacement is used.
+/// </summary>
+internal sealed class ManualNumericEditor : UserControl
+{
+    private static readonly Color Ink = Color.FromArgb(30, 41, 59);
+    private static readonly Color Muted = Color.FromArgb(126, 140, 160);
+    private static readonly Color Accent = Color.FromArgb(109, 40, 217);
+    private static readonly Color AccentSoft = Color.FromArgb(245, 243, 255);
+    private static readonly Color Border = Color.FromArgb(196, 181, 253);
+    private static readonly Color DisabledBorder = Color.FromArgb(218, 226, 237);
+    private static readonly Color DisabledSurface = Color.FromArgb(245, 247, 250);
+
+    private readonly NumericUpDown _source;
+    private readonly Button _minus;
+    private readonly Button _plus;
+    private readonly TextBox _value;
+    private bool _syncing;
+
+    public ManualNumericEditor(NumericUpDown source)
+    {
+        _source = source;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+
+        Height = 40;
+        MinimumSize = new Size(168, 38);
+        BackColor = Color.White;
+        Padding = new Padding(2);
+        RightToLeft = RightToLeft.No;
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            BackColor = Color.Transparent,
+            RightToLeft = RightToLeft.No
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+
+        _minus = StepButton("−");
+        _plus = StepButton("+");
+        _value = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            BorderStyle = BorderStyle.None,
+            TextAlign = HorizontalAlignment.Center,
+            Font = new Font("Segoe UI", 10.8f, FontStyle.Bold),
+            ForeColor = Ink,
+            BackColor = Color.White,
+            Margin = new Padding(4, 7, 4, 2),
+            RightToLeft = RightToLeft.No,
+            ShortcutsEnabled = true
+        };
+
+        layout.Controls.Add(_minus, 0, 0);
+        layout.Controls.Add(_value, 1, 0);
+        layout.Controls.Add(_plus, 2, 0);
+        Controls.Add(layout);
+
+        _minus.Click += (_, _) => Step(-1);
+        _plus.Click += (_, _) => Step(+1);
+        _value.KeyDown += ValueKeyDown;
+        _value.Leave += (_, _) => CommitText();
+        _value.Enter += (_, _) => _value.SelectAll();
+        _source.ValueChanged += SourceValueChanged;
+        _source.EnabledChanged += SourceEnabledChanged;
+
+        SyncFromSource();
+        RefreshEnabledState();
+    }
+
+    private static Button StepButton(string text)
+    {
+        var button = new Button
+        {
+            Text = text,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(1),
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
+            Cursor = Cursors.Hand,
+            TabStop = false,
+            BackColor = AccentSoft,
+            ForeColor = Accent,
+            UseVisualStyleBackColor = false
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(237, 233, 254);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(221, 214, 254);
+        return button;
+    }
+
+    private void Step(int direction)
+    {
+        if (!_source.Enabled) return;
+        decimal candidate = _source.Value + (_source.Increment * direction);
+        _source.Value = Math.Clamp(candidate, _source.Minimum, _source.Maximum);
+    }
+
+    private void ValueKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Enter)
+        {
+            CommitText();
+            e.SuppressKeyPress = true;
+        }
+        else if (e.KeyCode == Keys.Up)
+        {
+            Step(+1);
+            e.SuppressKeyPress = true;
+        }
+        else if (e.KeyCode == Keys.Down)
+        {
+            Step(-1);
+            e.SuppressKeyPress = true;
+        }
+    }
+
+    private void CommitText()
+    {
+        if (!_source.Enabled)
+        {
+            SyncFromSource();
+            return;
+        }
+
+        if (decimal.TryParse(_value.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var parsed) ||
+            decimal.TryParse(_value.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed))
+        {
+            _source.Value = Math.Clamp(parsed, _source.Minimum, _source.Maximum);
+        }
+        SyncFromSource();
+    }
+
+    private void SourceValueChanged(object? sender, EventArgs e) => SyncFromSource();
+    private void SourceEnabledChanged(object? sender, EventArgs e) => RefreshEnabledState();
+
+    private void SyncFromSource()
+    {
+        if (_syncing) return;
+        _syncing = true;
+        try
+        {
+            _value.Text = decimal.Truncate(_source.Value).ToString(CultureInfo.InvariantCulture);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    private void RefreshEnabledState()
+    {
+        bool active = _source.Enabled;
+        _minus.Enabled = active;
+        _plus.Enabled = active;
+        _value.ReadOnly = !active;
+        TabStop = active;
+
+        BackColor = active ? Color.White : DisabledSurface;
+        _value.BackColor = BackColor;
+        _value.ForeColor = active ? Ink : Muted;
+
+        foreach (var button in new[] { _minus, _plus })
+        {
+            button.BackColor = active ? AccentSoft : DisabledSurface;
+            button.ForeColor = active ? Accent : Muted;
+            button.Cursor = active ? Cursors.Hand : Cursors.Default;
+        }
+
+        Invalidate();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (Width <= 0 || Height <= 0) return;
+        using var path = SmartConnectSettingsAccess.RoundedPath(new Rectangle(0, 0, Width, Height), 9);
+        Region?.Dispose();
+        Region = new Region(path);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (Width < 4 || Height < 4) return;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = SmartConnectSettingsAccess.RoundedPath(new Rectangle(1, 1, Width - 3, Height - 3), 9);
+        using var pen = new Pen(_source.Enabled ? Border : DisabledBorder, _source.Enabled ? 1.35f : 1f);
+        e.Graphics.DrawPath(pen, path);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _source.ValueChanged -= SourceValueChanged;
+            _source.EnabledChanged -= SourceEnabledChanged;
+            _source.Dispose();
+        }
+        base.Dispose(disposing);
     }
 }
 
