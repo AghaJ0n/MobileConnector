@@ -37,9 +37,6 @@ internal static class Program
         SmartConnectWifiFlowV489.Attach(main);
         SettingsBehaviorLayoutFix.Attach(main);
         SmartConnectSettingsAccess.Attach(main);
-        SettingsPolishV4818.Attach(main);
-        SettingsPolishV4819.Attach(main);
-        SettingsPolishV4820.Attach(main);
         GitHubUpdateControllerV4811.Attach(main);
         Application.Run(main);
     }

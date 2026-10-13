@@ -142,9 +142,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $program = Get-Content 'Source\MobileConnector\Program.cs' -Raw
           $settingsAccess = Get-Content 'Source\MobileConnector\SmartConnectSettingsAccess.cs' -Raw
-          $settingsPolish18 = Get-Content 'Source\MobileConnector\SettingsPolishV4818.cs' -Raw
-          $settingsPolish19 = Get-Content 'Source\MobileConnector\SettingsPolishV4819.cs' -Raw
-          $settingsPolish20 = Get-Content 'Source\MobileConnector\SettingsPolishV4820.cs' -Raw
           $settingsModel = Get-Content 'Source\MobileConnector\AppSettings.cs' -Raw
           $planner = Get-Content 'Source\MobileConnector\Services\ScrcpyLaunchPlanner.cs' -Raw
           $adbClient = Get-Content 'Source\MobileConnector\Services\AdbClient.cs' -Raw
@@ -156,20 +153,16 @@ jobs:
 
           if (-not $program.Contains('MobileConnector 4.8.20 — Smart Connect')) { throw 'Program title is not 4.8.20.' }
           if (-not $program.Contains('SmartConnectSettingsAccess.Attach(main)')) { throw 'Home Settings access is not attached.' }
-          if (-not $program.Contains('SettingsPolishV4818.Attach(main)')) { throw '4.8.18 Settings polish is not attached.' }
-          if (-not $program.Contains('SettingsPolishV4819.Attach(main)')) { throw '4.8.19 Settings polish is not attached.' }
-          if (-not $program.Contains('SettingsPolishV4820.Attach(main)')) { throw '4.8.20 Settings redesign is not attached.' }
-          foreach ($text in @('SmartConnectSettingsButton','ModernCard','ToggleSwitch','SegmentGroup','تنظیمات دستی','نحوه نمایش تصویر','رفتار هنگام اتصال','بازگشت به خودکار')) {
-            if (-not $settingsAccess.Contains($text)) { throw "Polished Settings marker missing: $text" }
+          foreach ($legacyAttach in @('SettingsPolishV4818.Attach(main)','SettingsPolishV4819.Attach(main)','SettingsPolishV4820.Attach(main)')) {
+            if ($program.Contains($legacyAttach)) { throw "Legacy Settings overlay is still attached: $legacyAttach" }
           }
-          foreach ($text in @('FormBorderStyle.Sizable','MaximizeBox = true','MinimizeBox = true','حداکثر اندازه تصویر','نرخ بیت تصویر','حداکثر نرخ فریم')) {
-            if (-not $settingsPolish18.Contains($text)) { throw "4.8.18 Settings polish marker missing: $text" }
-          }
-          foreach ($text in @('SegmentedOptionPaint','ModernNumericEditor')) {
-            if (-not $settingsPolish19.Contains($text)) { throw "4.8.19 Settings control marker missing: $text" }
-          }
-          foreach ($text in @('CleanSegmentPaint','RebuildManualMetrics','PremiumNumericEditor','حداکثر اندازه تصویر','۰ = اندازه اصلی گوشی','واحد: Mbps','واحد: FPS','نسخه 4.8.20')) {
-            if (-not $settingsPolish20.Contains($text)) { throw "4.8.20 manual redesign marker missing: $text" }
+          foreach ($text in @(
+            'SmartConnectSettingsButton','ModernCard','ToggleSwitch','SegmentGroup','SegmentOption','ManualMetricRow','ManualNumericEditor',
+            'FormBorderStyle.Sizable','MaximizeBox = true','MinimizeBox = true',
+            'تنظیمات دستی','نحوه نمایش تصویر','رفتار هنگام اتصال','بازگشت به خودکار',
+            'حداکثر اندازه تصویر','۰ = اندازه اصلی گوشی','نرخ بیت تصویر','واحد: Mbps','حداکثر نرخ فریم','واحد: FPS','نسخه 4.8.20'
+          )) {
+            if (-not $settingsAccess.Contains($text)) { throw "Direct 4.8.20 Settings marker missing: $text" }
           }
           foreach ($text in @('خودکار — پیشنهادی','حفظ تصویر','پر کردن','کشیده')) {
             if (-not $settingsAccess.Contains($text)) { throw "Interactive selector marker missing: $text" }
@@ -223,7 +216,7 @@ jobs:
           $tokens = $null; $parseErrors = $null
           [void][System.Management.Automation.Language.Parser]::ParseFile($hostPath, [ref]$tokens, [ref]$parseErrors)
           if ($parseErrors.Count -gt 0) { throw "Update Host PowerShell syntax error: $($parseErrors[0].Message)" }
-          Write-Host '4.8.20 manual-quality rows, clean segmented controls, automatic quality, fullscreen fit modes, icon wiring and updater safety verified.'
+          Write-Host '4.8.20 direct manual-quality rows, clean segmented controls, automatic quality, fullscreen fit modes, icon wiring and updater safety verified.'
 
       - name: Smoke-test Driver Broker service
         shell: pwsh
