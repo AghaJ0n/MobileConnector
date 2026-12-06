@@ -1,6 +1,59 @@
-# MobileConnector
+# MobileConnector — Smart Connect
 
-![Build](https://github.com/AghaJ0n/MobileConnector/actions/workflows/build.yml/badge.svg)
+<p align="center">
+  <img src="./MobileConnector.png" alt="MobileConnector project icon by AghaJ0n" width="112">
+</p>
+
+<p align="center"><strong>Android screen mirroring and control for Windows</strong><br>
+Smart Connect · AghaJ0n | MRR</p>
+
+<p align="center">
+  <a href="https://github.com/AghaJ0n/MobileConnector/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AghaJ0n/MobileConnector?style=for-the-badge&color=C54B39&label=Latest%20release"></a>
+  <a href="https://github.com/AghaJ0n/MobileConnector/actions/workflows/build.yml"><img alt="Build status" src="https://github.com/AghaJ0n/MobileConnector/actions/workflows/build.yml/badge.svg"></a>
+  <a href="https://github.com/AghaJ0n/MobileConnector/releases"><img alt="Release asset downloads" src="https://img.shields.io/github/downloads/AghaJ0n/MobileConnector/total?style=for-the-badge&color=F6BC65"></a>
+  <a href="https://github.com/AghaJ0n"><img alt="Developer AghaJ0n MRR" src="https://img.shields.io/badge/AghaJ0n-MRR-9B3444?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <a href="#english-overview">English</a> ·
+  <a href="#persian-overview">فارسی</a> ·
+  <a href="https://github.com/AghaJ0n/MobileConnector/releases">Download / دانلود</a> ·
+  <a href="https://github.com/AghaJ0n/MobileConnector/issues">Feedback / گزارش ایراد</a>
+</p>
+
+## English overview
+
+**MobileConnector — Smart Connect** is a Windows desktop application by **AghaJ0n (MRR)** for connecting, mirroring and controlling Android phones using USB or Wi-Fi. Built with C#, Windows Forms and .NET 8, it brings ADB and scrcpy together in a graphical interface for managing Android device connections.
+
+### Main features
+
+- Android screen mirroring and mouse/keyboard control from a Windows PC.
+- USB connection through ADB and wireless connection with Android Wireless Debugging and pairing.
+- Remember the last connected device and reconnect.
+- Configurable maximum image size, video bitrate, frame rate (FPS), fullscreen, audio and screen power options.
+- Mouse and keyboard profiles, plus ADB and scrcpy connection diagnostics.
+- One-click launcher and a Windows x64 portable build option.
+
+### Download and build
+
+- [Latest published release](https://github.com/AghaJ0n/MobileConnector/releases/latest) — see available release assets and version information.
+- [All releases](https://github.com/AghaJ0n/MobileConnector/releases)
+- Build from source using the .NET 8 SDK and the PowerShell scripts documented below.
+- Android debugging must be authorized on your own or an authorized device; wireless pairing requires a compatible Android device.
+
+**Official repository:** [AghaJ0n/MobileConnector](https://github.com/AghaJ0n/MobileConnector)  
+**Developer:** [AghaJ0n | MRR](https://github.com/AghaJ0n)
+
+MobileConnector is a separate application built around ADB and scrcpy, not the upstream scrcpy project. See the [official scrcpy project](https://github.com/Genymobile/scrcpy) for upstream documentation.
+
+## Persian overview
+
+<div dir="rtl" align="right">
+<h3>موبایل کانکتور — Smart Connect</h3>
+<p>نرم‌افزار اتصال گوشی اندروید به کامپیوتر ویندوز، نمایش صفحه گوشی روی مانیتور و کنترل آن با ماوس و کیبورد از طریق کابل USB یا اتصال بی‌سیم Wi-Fi.</p>
+<p>توسعه‌دهنده: <a href="https://github.com/AghaJ0n">آقاجون | MRR</a></p>
+<p><strong><a href="https://github.com/AghaJ0n/MobileConnector/releases">دریافت نسخه‌های منتشرشده</a> · <a href="https://github.com/AghaJ0n/MobileConnector/issues">گزارش ایراد و پیشنهاد قابلیت</a></strong></p>
+</div>
 
 **MobileConnector** یک برنامه Windows برای اتصال، نمایش و کنترل دستگاه Android از طریق **USB** یا **Wi‑Fi** است و از **ADB** و **scrcpy** استفاده می‌کند.
 
